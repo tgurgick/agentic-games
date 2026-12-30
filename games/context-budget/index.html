@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Context Budget — Agentic Games</title>
+  <meta name="description" content="Build an agent harness that fits the window without losing the evidence.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone@7/babel.min.js"></script>
+  <style>
+    :root { color-scheme: dark; --bg:#0a0e0a; --panel:#101711; --border:#344838; --text:#d4e6d6; --muted:#a3baa8; --phosphor:#7fff9f; --amber:#ffb84a; --red:#ff6b6b; --cyan:#6fe0ff; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:14px/1.55 "JetBrains Mono",monospace; }
+    .grid-bg,.scanlines { position:fixed; inset:0; pointer-events:none; }
+    .grid-bg { background:linear-gradient(#23312755 1px,transparent 1px),linear-gradient(90deg,#23312755 1px,transparent 1px); background-size:32px 32px; mask-image:linear-gradient(black,transparent); }
+    .scanlines { z-index:2; background:repeating-linear-gradient(transparent 0 3px,#7fff9f06 3px 4px); }
+    main { position:relative; max-width:1160px; margin:auto; padding:24px 20px 44px; }
+    header,.actions,.panel-head,.nav,.brief { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+    a { color:var(--cyan); }
+    button { font:inherit; color:var(--text); background:#152018; border:1px solid var(--border); border-radius:3px; padding:8px 12px; cursor:pointer; }
+    button:hover { border-color:var(--phosphor); }
+    :focus-visible { outline:2px solid var(--cyan); outline-offset:3px; }
+    [aria-current="step"], .primary { background:var(--phosphor); border-color:var(--phosphor); color:var(--bg); font-weight:800; }
+    .hero { margin:19px 0 16px; border-block:1px solid var(--border); padding:15px 0; }
+    .eyebrow,h2,.badge,.key { letter-spacing:.1em; text-transform:uppercase; font-weight:700; font-size:12px; }
+    .eyebrow,.good { color:var(--phosphor); }
+    .bad { color:var(--red); }
+    h1,h2,p { margin:0; }
+    h1 { font:700 clamp(2rem,5vw,3.4rem)/1.1 "Space Mono",monospace; letter-spacing:-.06em; margin:3px 0 7px; }
+    h2 { color:var(--cyan); }
+    .muted { color:var(--muted); }
+    .nav { justify-content:flex-start; margin-bottom:12px; gap:7px; }
+    .nav button { min-width:43px; }
+    .badge { color:var(--phosphor); margin-left:auto; }
+    .panel { background:var(--panel); border:1px solid var(--border); border-radius:5px; padding:15px; min-width:0; }
+    .brief { align-items:baseline; justify-content:flex-start; gap:5px 16px; }
+    .brief strong { font-size:16px; }
+    .brief p { width:100%; }
+    .gauges { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:10px 0; }
+    .gauge { padding:9px 12px; }
+    .gauge strong { display:block; font-size:18px; }
+    .gauge small,.legend,.block small,.transform small { color:var(--muted); display:block; font-size:12px; }
+    .layout { display:grid; grid-template-columns:1.1fr .9fr; gap:10px; align-items:start; }
+    .window { position:relative; display:flex; height:22px; border:1px solid var(--border); margin-top:12px; background:#070b08; }
+    .window span { flex:0 0 auto; border-right:1px solid var(--bg); }
+    .window .static,.marker.static { background:var(--phosphor); }
+    .window .dynamic,.marker.dynamic { background:var(--amber); }
+    .window .deferred,.marker.deferred { background:var(--cyan); }
+    .boundary { position:absolute; top:-4px; bottom:-4px; width:3px; background:white; box-shadow:0 0 4px #fff; }
+    .legend { margin:8px 0; }
+    .legend b { color:#fff; }
+    ol { list-style:none; margin:0; padding:0; }
+    .block { display:grid; grid-template-columns:8px 1fr auto; align-items:center; gap:8px; border-top:1px solid var(--border); padding:6px 0; }
+    .marker { width:5px; height:17px; }
+    .transform { display:flex; gap:9px; align-items:flex-start; border:1px solid var(--border); background:#141e16; padding:8px; border-radius:3px; margin-top:7px; cursor:pointer; }
+    .transform:has(input:checked) { border-color:var(--phosphor); }
+    input { margin:4px 0 0; accent-color:var(--phosphor); }
+    .actions { justify-content:flex-start; margin-top:11px; }
+    .result { margin-top:9px; min-height:22px; }
+    dialog { width:min(600px,calc(100% - 28px)); max-height:calc(100% - 28px); color:var(--text); }
+    dialog::backdrop { background:#000b; }
+    dt { color:var(--cyan); font-weight:700; margin-top:10px; }
+    dd { margin:3px 0 0; }
+    @media(max-width:760px) { .layout { grid-template-columns:1fr; } .gauges { grid-template-columns:1fr 1fr; } main { padding-inline:12px; } }
+  </style>
+</head>
+<body>
+  <div class="grid-bg" aria-hidden="true"></div>
+  <div class="scanlines" aria-hidden="true"></div>
+  <div id="root"></div>
+  <noscript>Enable JavaScript to play Context Budget.</noscript>
+  <script type="text/babel">
+    const block = (id, name, tokens, signal, dynamic = false) => ({ id, name, tokens, signal, dynamic });
+    const transform = (name, description, changes = {}, error = "") => ({ name, description, changes, error });
+
+    const LEVELS = [
+      {
+        name: "Tool catalog overload",
+        brief: "Route one stockroom request. Keep every lookup available, but don't send every tool schema on every turn.",
+        budget: 4200, cache: 58, signal: 69,
+        blocks: [block("rules","Routing policy",1500,100), block("tools","Full tool catalog",4600,20), block("ask","Current request + result",1500,90,true)],
+        transforms: [
+          transform("Defer tool schemas","Replace the upfront catalog with a searchable index. Load schemas only when selected.",{tools:{name:"Tool search index",tokens:650,signal:55,deferred:true}}),
+          transform("Drop the tool catalog","Remove all lookup capability, including the fallback.",{tools:null},"The agent can no longer call stockroom lookups."),
+        ],
+      },
+      {
+        name: "The moving prefix",
+        brief: "Serve a support queue. Reuse the stable handbook between requests while retaining the latest ticket state.",
+        budget: 5400, cache: 76, signal: 72,
+        blocks: [block("rules","System policy",800,100), block("state","Live ticket state",1100,95,true), block("guide","Support handbook",3100,70)],
+        transforms: [
+          {...transform("Move dynamic state to suffix","Keep the ticket; put it after the stable instructions and handbook."), suffix:true},
+          transform("Trim ticket state","Discard the current case's history and resolution constraints.",{state:{tokens:300,signal:90}},"The latest ticket constraints are missing."),
+          transform("Strip the handbook","Keep only headings instead of support procedures.",{guide:{tokens:400,signal:65}},"The escalation procedure is missing."),
+        ],
+      },
+      {
+        name: "Noise from the build",
+        brief: "Explain a regression using the first failing test and exact error. The raw build stream does not belong in the main prompt.",
+        budget: 5100, cache: 53, signal: 78,
+        blocks: [block("rules","Debug playbook",2600,90), block("logs","Raw build transcript",5700,18,true), block("diff","Active code diff",1500,95,true)],
+        transforms: [
+          transform("Offload logs to a subagent","Return failure excerpts and a reference to the full log.",{logs:{name:"Failure excerpts + log reference",tokens:600,signal:95}}),
+          transform("Count errors only","Replace the stream with a single number.",{logs:{name:"Aggregate error count",tokens:80,signal:45}},"The first failing test and exact error are missing."),
+          transform("Compact the active diff","Replace exact changes with a prose summary.",{diff:{name:"Diff summary",tokens:320,signal:65}},"The repair needs the exact active diff."),
+        ],
+      },
+      {
+        name: "Decision trail",
+        brief: "Resume a migration. Preserve prior approvals and the open patch, even if the original discussion no longer fits.",
+        budget: 4950, cache: 56, signal: 83,
+        blocks: [block("policy","Migration policy",1800,93), block("old","Prior conversation turns",4600,27,true), block("runbook","Migration runbook",1000,85), block("diff","Open patch",1340,100,true)],
+        transforms: [
+          transform("Compact older turns","Extract approved decisions and keep references back to the original discussion.",{old:{name:"Approved decisions + references",tokens:760,signal:95}}),
+          {...transform("Move dynamic state to suffix","Keep the runbook inside the reusable prompt prefix."), suffix:true},
+          transform("Forget old turns","Discard the approval history entirely.",{old:null},"The team must be able to trace each prior approval."),
+        ],
+      },
+      {
+        name: "Skills on demand",
+        brief: "Reconcile a ledger. Keep the active accounting checklist exact and make optional skills discoverable, not resident.",
+        budget: 4900, cache: 73, signal: 85,
+        blocks: [block("policy","Operator policy",1200,95), block("skills","Expanded skill library",5200,22), block("checklist","Active accounting checklist",1650,100), block("ledger","Current ledger batch",1250,95,true)],
+        transforms: [
+          transform("Progressive skill loading","Retain skill descriptions; load full instructions only when needed.",{skills:{name:"Skill index",tokens:580,signal:45,deferred:true}}),
+          transform("Pin every skill","Expand examples for the whole library in the base prompt.",{skills:{tokens:6600,signal:20}}),
+          transform("Summarize active checklist","Replace thresholds and exact rules with abbreviated notes.",{checklist:{name:"Checklist summary",tokens:380,signal:65}},"Accounting thresholds must remain exact."),
+        ],
+      },
+      {
+        name: "Lost in the middle",
+        brief: "Carry an incident handoff across turns. Keep verbatim alerts, make open decisions easy to find, and stop replaying stale notes.",
+        budget: 4700, cache: 64, signal: 86,
+        blocks: [block("policy","Incident policy",1600,95), block("notes","Unstructured running notes",3900,30,true), block("runbook","Response runbook",1350,90), block("alerts","Current alerts",1150,100,true)],
+        transforms: [
+          transform("Structured scratchpad","Replace notes with current decisions, evidence references and next actions.",{notes:{name:"Decisions · evidence · next actions",tokens:480,signal:96}}),
+          {...transform("Move dynamic state to suffix","Place changing incident evidence after the stable runbook."), suffix:true},
+          transform("Group alerts by count","Collapse exact alert text into counts.",{alerts:{name:"Alert counts",tokens:220,signal:65}},"The handoff requires verbatim alert messages."),
+        ],
+      },
+      {
+        name: "Two-stage triage",
+        brief: "Investigate a failed dispatch. Retain tool discovery, the active routing policy and timestamped failure evidence.",
+        budget: 5400, cache: 72, signal: 82,
+        blocks: [block("base","Dispatch policy",2100,98), block("feed","Raw fleet events",4100,16,true), block("tools","MCP tool schemas",3600,24), block("guide","Routing guide",1150,94), block("ask","Dispatch incident",960,100,true)],
+        transforms: [
+          transform("Defer tool schemas","Keep a tool index and fetch a schema at call time.",{tools:{name:"MCP search index",tokens:580,signal:55,deferred:true}}),
+          transform("Offload fleet events","Return timestamped failures and references to the raw stream.",{feed:{name:"Timestamped failure excerpts",tokens:480,signal:94}}),
+          {...transform("Move dynamic state to suffix","Put incident and fleet state after the stable routing rules."), suffix:true},
+          transform("Discard routing guide","Rely on generic routing behavior.",{guide:null},"Routing exceptions must be retained."),
+        ],
+      },
+      {
+        name: "Release window",
+        brief: "Ship a release assistant that preserves exact policy, approval provenance and the active diff while caching a stable base.",
+        budget: 6200, cache: 62, signal: 86,
+        blocks: [block("policy","Release policy",2150,98), block("old","Prior approval threads",4200,22,true), block("tools","Expanded MCP schemas",3600,18), block("guide","Rollback playbook",1180,91), block("notes","Running handoff notes",2200,29,true), block("diff","Active release diff",1250,100,true)],
+        transforms: [
+          transform("Compact older turns","Write an approval ledger with references to the original decisions.",{old:{name:"Approval ledger + references",tokens:670,signal:93}}),
+          transform("Defer tool schemas","Keep discovery, load schemas only at call time.",{tools:{name:"MCP search index",tokens:560,signal:49,deferred:true}}),
+          transform("Structured scratchpad","Track release status and next actions instead of every handoff note.",{notes:{name:"Release status + next actions",tokens:380,signal:97}}),
+          {...transform("Move dynamic state to suffix","Keep policy, discovery and rollback procedures reusable."), suffix:true},
+          transform("Compact the active diff","Summarize the rollout changes instead of showing them.",{diff:{name:"Release diff summary",tokens:300,signal:68}},"Reviewers must see the exact active diff."),
+        ],
+      },
+    ];
+
+    function evaluate(level, selected) {
+      const active = level.transforms.filter((_, i) => selected.includes(i));
+      let blocks = level.blocks.map(original => {
+        let current = {...original};
+        for (const {changes} of active) {
+          if (changes[original.id] === null) return null;
+          Object.assign(current, changes[original.id]);
+        }
+        return current;
+      }).filter(Boolean);
+      if (active.some(t => t.suffix)) blocks = [...blocks.filter(b => !b.dynamic), ...blocks.filter(b => b.dynamic)];
+      const tokens = blocks.reduce((sum,b) => sum + b.tokens,0);
+      const dynamicAt = blocks.findIndex(b => b.dynamic);
+      const prefix = (dynamicAt < 0 ? blocks : blocks.slice(0,dynamicAt)).reduce((sum,b) => sum + b.tokens,0);
+      const cache = tokens ? Math.floor(100 * prefix / tokens) : 0;
+      const signal = tokens ? Math.floor(blocks.reduce((sum,b) => sum + b.tokens * b.signal,0) / tokens) : 0;
+      const errors = active.filter(t => t.error).map(t => t.error);
+      const ready = tokens <= level.budget && cache >= level.cache && signal >= level.signal && errors.length === 0;
+      return { blocks, tokens, prefix, cache, signal, errors, ready };
+    }
+
+    const fmt = n => n.toLocaleString("en-US");
+    const kind = b => b.dynamic ? "dynamic" : b.deferred ? "deferred" : "static";
+
+    function Manual({ dialog }) {
+      return <dialog className="panel" ref={dialog} aria-labelledby="manual">
+        <div className="panel-head"><h2 id="manual">Field Manual / Context Engineering</h2><form method="dialog"><button autoFocus>Close</button></form></div>
+        <dl>
+          <dt>01 / Budget the prompt</dt><dd>Each block consumes tokens. The bar is drawn to the larger of the budget and current usage, so every loaded block stays visible even when you overflow.</dd>
+          <dt>02 / Keep an identical prefix</dt><dd>A change invalidates the reusable prefix from that point onward. This simulator estimates a warm cache hit as contiguous stable tokens divided by all loaded tokens; real providers have different cache rules.</dd>
+          <dt>03 / Disclose tools and skills progressively</dt><dd>Keep discovery in context; load full tool schemas and skill instructions only for relevant work.</dd>
+          <dt>04 / Preserve evidence, not volume</dt><dd>Delegate log scanning, compact older turns into traceable decisions, and keep a structured scratchpad for live work. Don't compress the evidence that the current task needs verbatim.</dd>
+          <dt>05 / Watch the middle</dt><dd>Relevant facts can be harder to retrieve from the middle of a long prompt. The game estimates signal-to-noise as the token-weighted share of useful content; it doesn't model that positional effect directly.</dd>
+        </dl>
+      </dialog>;
+    }
+
+    function App() {
+      const [index,setIndex] = React.useState(0);
+      const [selected,setSelected] = React.useState([]);
+      const [completed,setCompleted] = React.useState([]);
+      const [feedback,setFeedback] = React.useState(null);
+      const dialog = React.useRef(null);
+      const level = LEVELS[index];
+      const run = evaluate(level,selected);
+      const scale = Math.max(run.tokens,level.budget);
+
+      function go(next) {
+        setIndex(next);
+        setSelected([]);
+        setFeedback(null);
+      }
+      function ship() {
+        if (!run.ready) {
+          setFeedback({ok:false,text:"Not ready. Resolve every gauge marked red before shipping."});
+          return;
+        }
+        setCompleted(prev => prev.includes(index) ? prev : [...prev,index]);
+        setFeedback({ok:true,text:"Harness shipped. All four checks passed."});
+      }
+      const gauges = [
+        ["Context usage",fmt(run.tokens)+" / "+fmt(level.budget),"tokens · stay within budget",run.tokens <= level.budget],
+        ["KV cache hit rate",run.cache+"%","minimum "+level.cache+"%",run.cache >= level.cache],
+        ["Signal-to-noise",run.signal+"%","minimum "+level.signal+"%",run.signal >= level.signal],
+        ["Task integrity",run.errors.length ? "Broken" : "Intact","required: intact",!run.errors.length],
+      ];
+
+      return <main>
+        <header><a href="../../">← agentic-games</a><button onClick={() => dialog.current.showModal()}>Field Manual ↗</button></header>
+        <div className="hero">
+          <div className="eyebrow">// harness console / allocator</div>
+          <h1>Context Budget</h1><p className="muted">Keep what the agent needs. Make every token earn its place.</p>
+        </div>
+        <nav className="nav" aria-label="Levels">
+          {LEVELS.map((item,i) => <button key={item.name} aria-label={`Level ${i+1}: ${item.name}${completed.includes(i) ? ", shipped" : ""}`} aria-current={index === i ? "step" : undefined} onClick={() => go(i)}>{i+1}{completed.includes(i) && "✓"}</button>)}
+          <span className="badge">{completed.length} / {LEVELS.length} shipped</span>
+        </nav>
+        <section className="brief panel">
+          <h2>Brief {String(index+1).padStart(2,"0")}</h2><strong>{level.name}</strong><p>{level.brief}</p>
+        </section>
+        <section className="gauges" aria-label="Live harness gauges">
+          {gauges.map(([label,value,target,pass]) => <div className="gauge panel" key={label}><span className="key">{label}</span><strong className={pass ? "good" : "bad"}>{pass ? "✓" : "×"} {value}</strong><small>{target}</small></div>)}
+        </section>
+        <div className="layout">
+          <section className="panel">
+            <div className="panel-head"><h2>Context window</h2><span className="muted">{fmt(run.prefix)} cached tokens</span></div>
+            <div className="window" aria-hidden="true">
+              {run.blocks.map(b => <span key={b.id} className={kind(b)} title={b.name} style={{width:(100*b.tokens/scale)+"%"}} />)}
+              <i className="boundary" style={{left:`min(calc(100% - 3px), ${100*run.prefix/scale}%)`}} />
+            </div>
+            <p className="legend"><b>│</b> Stable prefix boundary · blocks shown in prompt order</p>
+            <ol>
+              {run.blocks.map(b => <li className="block" key={b.id}><span className={"marker "+kind(b)} aria-hidden="true" /><span>{b.name}<small>{kind(b) === "deferred" ? "static · deferred index" : kind(b)} · {b.signal}% signal</small></span><span>{fmt(b.tokens)} tok</span></li>)}
+            </ol>
+          </section>
+          <section className="panel">
+            <h2>Harness transforms</h2>
+            {level.transforms.map((t,i) => <label className="transform" key={t.name}>
+              <input type="checkbox" checked={selected.includes(i)} onChange={e => {
+                setSelected(e.target.checked ? [...selected,i] : selected.filter(j => j !== i));
+                setFeedback(null);
+              }} />
+              <span>{t.name}<small>{t.description}</small></span>
+            </label>)}
+            {run.errors.length > 0 && <ul className="bad" role="status">{run.errors.map(error => <li key={error}>{error}</li>)}</ul>}
+            <div className="actions">
+              <button className="primary" onClick={ship}>Ship Harness →</button>
+              <button onClick={() => go(index)}>Reset</button>
+              {feedback?.ok && index+1 < LEVELS.length && <button onClick={() => go(index+1)}>Next level →</button>}
+            </div>
+            <p className={"result "+(feedback ? (feedback.ok ? "good" : "bad") : "muted")} role="status">
+              {feedback?.text ?? (run.ready ? "All checks met. Ready to ship." : "Adjust the harness until all four checks pass.")}
+              {feedback?.ok && completed.length === LEVELS.length && " All 8 briefs shipped."}
+            </p>
+          </section>
+        </div>
+        <Manual dialog={dialog} />
+      </main>;
+    }
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
