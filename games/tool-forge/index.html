@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Refactor agent-facing APIs and replay failing tool calls in an eight-level Tool Workbench and Simulator.">
+  <title>Tool Forge — Agentic Games</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0a0e0a; --panel: #101711; --inset: #0c120d; --line: #2a3c2d;
+      --text: #d4e7d5; --muted: #99ad9a; --green: #7fff9f;
+      --amber: #ffb84a; --red: #ff6b6b; --cyan: #6fe0ff;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font: 13px/1.55 "JetBrains Mono", monospace; }
+    h1, h2, h3, p, ol, dl, dd, pre { margin: 0; }
+    a { color: var(--cyan); }
+    button, select { font: inherit; }
+    button { color: var(--text); cursor: pointer; }
+    button:disabled { cursor: not-allowed; }
+    :focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+    .grid-bg, .scanlines { position: fixed; inset: 0; pointer-events: none; }
+    .grid-bg {
+      background-image: linear-gradient(#263a2a55 1px, transparent 1px), linear-gradient(90deg, #263a2a55 1px, transparent 1px);
+      background-size: 36px 36px; mask-image: radial-gradient(ellipse at top, black, transparent 84%);
+    }
+    .scanlines { z-index: 2; background: repeating-linear-gradient(transparent 0 3px, #7fff9f06 3px 4px); }
+    .app { position: relative; max-width: 1430px; margin: auto; padding: 22px clamp(12px, 3vw, 40px) 36px; }
+    .topbar, .hud, .section-head, .actions, .result-line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .topbar { justify-content: space-between; padding: 0 0 14px; border-bottom: 1px solid var(--line); }
+    .topbar a { text-decoration: none; }
+    .topbar a:hover { text-decoration: underline; }
+    .hero { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; padding: 22px 0 20px; }
+    .eyebrow, .section-kicker, .stat-label { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .eyebrow { color: var(--green); }
+    .eyebrow::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 9px; background: var(--green); box-shadow: 0 0 12px #7fff9f80; }
+    h1 { font: 700 clamp(34px, 5vw, 55px)/1.12 "Space Mono", monospace; letter-spacing: -.06em; color: var(--green); }
+    .subtitle { color: var(--muted); margin-top: 5px; }
+    .hud { gap: 20px; }
+    .stat-label, .muted { color: var(--muted); }
+    .hud strong { display: block; color: var(--green); font-size: 18px; }
+    .levels { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; margin-bottom: 16px; }
+    .button, .level {
+      border: 1px solid var(--line); border-radius: 3px; background: var(--inset); padding: 7px 12px;
+    }
+    .button:not(:disabled):hover, .level:not(:disabled):hover { border-color: var(--green); }
+    .button:disabled { color: var(--muted); }
+    .primary { background: var(--green); color: var(--bg); border-color: var(--green); font-weight: 800; }
+    .primary:hover { background: #b6ffc8; }
+    .level { font-size: 12px; padding: 7px 3px; }
+    .level:disabled { color: var(--muted); background: #0c110e; }
+    .level[aria-current="step"] { border-color: var(--green); color: var(--green); background: #15281a; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+    .column { display: grid; gap: 12px; min-width: 0; }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 15px; min-width: 0; }
+    .mission { border-top: 2px solid var(--green); }
+    .section-kicker { color: var(--green); }
+    .mission .section-kicker { color: var(--amber); }
+    h2 { font-size: clamp(16px, 2vw, 21px); margin-top: 4px; }
+    .mission p, .completion p { margin-top: 6px; color: var(--muted); }
+    .section-head { justify-content: space-between; margin-bottom: 10px; }
+    .section-head h2 { margin: 0; font-size: 14px; }
+    .targets, .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+    .targets { margin-top: 12px; }
+    .targets div, .metric { background: var(--inset); border: 1px solid var(--line); padding: 6px 8px; border-radius: 3px; }
+    .targets dt, .metric .stat-label { font-size: 10px; letter-spacing: 0; }
+    .targets dd { color: var(--cyan); font-size: 12px; font-weight: 700; }
+    .lever-group + .lever-group, .lever + .lever { margin-top: 7px; }
+    .lever-label { color: var(--amber); font-size: 10px; letter-spacing: .1em; margin: 0 0 5px; }
+    .lever {
+      position: relative; display: grid; grid-template-columns: auto 1fr; gap: 9px; align-items: start;
+      background: var(--inset); border: 1px solid var(--line); border-radius: 3px; padding: 7px 9px; cursor: pointer;
+    }
+    .lever:hover, .lever.on { border-color: var(--green); }
+    .lever.on { background: #15281a; }
+    .lever input { margin: 4px 0 0; accent-color: var(--green); }
+    .lever strong, .lever small { display: block; }
+    .lever small { color: var(--muted); font-size: 11px; }
+    .registry-note { font-size: 11px; color: var(--muted); margin-bottom: 8px; overflow-wrap: anywhere; }
+    .registry-note b { color: var(--amber); }
+    select {
+      width: 100%; padding: 6px 9px; border: 1px solid var(--line); border-radius: 3px;
+      background: var(--inset); color: var(--cyan);
+    }
+    .definition { margin-top: 7px; font-size: 12px; }
+    .definition > div { display: grid; grid-template-columns: 100px minmax(0, 1fr); border-bottom: 1px solid var(--line); padding: 4px 0; }
+    .definition > div:last-child { border: 0; }
+    .definition dt { color: var(--muted); }
+    .definition dd { overflow-wrap: anywhere; }
+    .definition .changed { color: var(--green); }
+    .definition .changed::after { content: "  • revised"; font-size: 10px; color: var(--green); }
+    .status { font-size: 11px; font-weight: 700; color: var(--amber); }
+    .status.pass { color: var(--green); }
+    .status.fail { color: var(--red); }
+    .actions { gap: 7px; }
+    .metrics { margin-top: 12px; }
+    .metric strong { display: block; font-size: clamp(14px, 2vw, 20px); }
+    .metric .target { color: var(--muted); white-space: nowrap; font-size: 10px; }
+    .meter-note { color: var(--muted); font-size: 11px; margin-top: 7px; }
+    .result-line { justify-content: space-between; align-items: baseline; }
+    .task-list { display: grid; gap: 5px; margin-bottom: 10px; }
+    .task {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+      text-align: left; background: var(--inset); border: 1px solid var(--line); border-radius: 3px; padding: 6px 9px;
+    }
+    .task:hover, .task[aria-pressed="true"] { border-color: var(--cyan); }
+    .task[aria-pressed="true"] { background: #122020; }
+    .prompt { color: var(--cyan); margin-bottom: 4px; }
+    .reason { color: var(--muted); font-size: 12px; }
+    .trace { list-style: none; padding: 0; display: grid; gap: 6px; margin-top: 9px; }
+    .trace li { background: var(--inset); border-left: 2px solid var(--line); padding: 6px 9px; min-width: 0; }
+    .trace li.error { border-left-color: var(--red); }
+    .trace .line-title { color: var(--green); overflow-wrap: anywhere; }
+    .trace li.error .line-title { color: var(--red); }
+    .trace .cost { color: var(--muted); white-space: nowrap; font-size: 11px; }
+    .trace pre {
+      white-space: pre-wrap; overflow-wrap: anywhere; max-height: 13em; overflow: auto;
+      font: inherit; font-size: 11px; color: var(--text);
+    }
+    .trace .direction { color: var(--muted); }
+    .solved, .completion { border-color: var(--green); background: #142418; }
+    .solved p { margin-top: 4px; }
+    .completion { margin-bottom: 12px; }
+    .completion .actions { margin-top: 8px; }
+    dialog { width: min(630px, calc(100% - 32px)); max-height: calc(100% - 32px); padding: 18px; color: var(--text); background: var(--panel); border: 1px solid var(--green); border-radius: 4px; }
+    dialog::backdrop { background: #060a07d9; }
+    .manual-list { display: grid; gap: 8px; margin-bottom: 12px; }
+    .manual-list dt { color: var(--green); font-weight: 700; }
+    .manual-list dd { color: var(--muted); }
+    @media (max-width: 820px) {
+      .layout { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 440px) {
+      .panel { padding: 11px; }
+      .metrics, .targets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .definition > div { grid-template-columns: 80px minmax(0, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    const GROUPS = {
+      shape: 'CONSOLIDATE / SPLIT', schema: 'SCHEMA / ENUMS', route: 'DESCRIPTIONS',
+      error: 'ERROR HINTS', output: 'PAGINATION / CAP', count: 'PRUNE BLOAT'
+    };
+    const lever = (id, group, title, detail) => ({ id, group, title, detail });
+    const tool = (name, description, params, options = {}) => ({
+      name, description, params, error: '{ message }', output: 'Single response', ...options
+    });
+    const revise = (tools, patch) => tools.map(t => patch[t.name] ? { ...t, ...patch[t.name] } : t);
+    const findTool = (surface, name) => surface.find(t => t.name === name);
+    const units = value => Math.ceil(JSON.stringify(value).length / 4);
+    const step = (name, args, result, options = {}) => ({ name, args, result, ...options });
+    const outcome = (ok, reason) => ({ ok, reason });
+
+    function simulate(level, surface) {
+      const schemaTokens = surface.reduce((total, { name, description, params, error, output }) =>
+        total + units({ name, description, params, error, output }), 0);
+      const tasks = level.tasks.map(task => {
+        const trace = [];
+        function call(name, args, result, options = {}) {
+          const entry = step(name, args, result, options);
+          entry.tokens = units({ tool: name, args }) + (options.responseTokens ?? units(result));
+          trace.push(entry);
+        }
+        const result = level.execute(surface, task, call);
+        return { ...task, ...result, trace, tokens: trace.reduce((total, entry) => total + entry.tokens, 0) };
+      });
+      const metrics = {
+        accuracy: Math.round(100 * tasks.filter(task => task.ok).length / tasks.length),
+        steps: tasks.reduce((total, task) => total + task.trace.filter(entry => !entry.note).length, 0) / tasks.length,
+        tokens: schemaTokens * tasks.length + tasks.reduce((total, task) => total + task.tokens, 0),
+        tools: surface.length
+      };
+      return { tasks, metrics, schemaTokens, passed: metricRows(level, metrics).every(row => row.pass) };
+    }
+
+    function metricRows(level, metrics) {
+      const { accuracy, steps, tokens, tools } = level.targets;
+      return [
+        { key: 'accuracy', label: 'Accuracy', value: metrics.accuracy + '%', target: '≥ ' + accuracy + '%', pass: metrics.accuracy >= accuracy },
+        { key: 'steps', label: 'Avg steps', value: metrics.steps.toFixed(2), target: '≤ ' + steps, pass: metrics.steps <= steps },
+        { key: 'tokens', label: 'Suite tokens', value: metrics.tokens.toLocaleString('en-US'), target: '≤ ' + tokens.toLocaleString('en-US'), pass: metrics.tokens <= tokens },
+        { key: 'tools', label: 'Active tools', value: metrics.tools, target: '≤ ' + tools, pass: metrics.tools <= tools }
+      ];
+    }
+
+    const customerTools = [
+      tool('get_user', 'Look up a customer by email.', 'email: email'),
+      tool('get_user_orders', 'List order IDs for a customer.', 'user_id: string'),
+      tool('get_order_items', 'List items in an order.', 'order_id: string'),
+      tool('get_shipment_status', 'Track the shipment for an order.', 'order_id: string')
+    ];
+    const summaryTool = tool('get_customer_order_summary', 'Find the latest order, its items and shipment by customer email.', 'email: email',
+      { output: 'order_id, items, shipment' });
+    function orderWorkflow(surface, task, call) {
+      const { email, order, user, items, shipment } = task;
+      if (findTool(surface, 'commerce_gateway')) {
+        call('commerce_gateway', { request: 'Track latest order for ' + email }, { message: 'Unsupported request: expected a serialized endpoint sequence' }, { error: true });
+        return outcome(false, 'The gateway hid the operation contract; the agent could not supply an executable request.');
+      }
+      if (findTool(surface, summaryTool.name)) {
+        call(summaryTool.name, { email }, { order_id: order, items, shipment });
+      } else {
+        call('get_user', { email }, { user_id: user });
+        call('get_user_orders', { user_id: user }, { latest_order: order });
+        call('get_order_items', { order_id: order }, { items });
+        call('get_shipment_status', { order_id: order }, { shipment });
+      }
+      return outcome(true, 'Found the latest order, items and shipment.');
+    }
+
+    const knowledgeTools = [
+      tool('query_kb', 'Find answers about policies and configuration in the knowledge system.', 'query: string'),
+      tool('search_docs', 'Find answers about policies and configuration in the knowledge system.', 'query: string')
+    ];
+    const boundaries = {
+      query_kb: { description: 'Use when looking up INTERNAL policies or staff runbooks. Do NOT use for PUBLIC product setup.', scope: 'internal' },
+      search_docs: { description: 'Use when looking up PUBLIC product setup or customer documentation. Do NOT use for INTERNAL policies.', scope: 'public' }
+    };
+    function routeKnowledge(surface, task, call) {
+      const candidates = surface.filter(t => knowledgeTools.some(source => source.name === t.name));
+      const selected = candidates.find(t => t.scope === task.scope) ?? candidates[0];
+      const correct = selected.name === (task.scope === 'internal' ? 'query_kb' : 'search_docs');
+      call(selected.name, { query: task.query }, correct ? { answer: task.answer } : { matches: [], corpus: 'staff-only runbooks' });
+      return correct ? outcome(true, 'Found the answer in the intended corpus.') :
+        outcome(false, 'Overlapping descriptions sent a public question to the staff knowledge base.');
+    }
+
+    const ticketTool = tool('filter_tickets', 'Find work items by status, priority and start date.', 'status: string · priority: string · since: string');
+    const ticketSchema = 'status: OPEN | BLOCKED | CLOSED · priority: P1 | P2 | P3 · since: YYYY-MM-DD (ISO)';
+    function filterTickets(surface, task, call) {
+      const spec = findTool(surface, ticketTool.name);
+      const args = spec.strict ? { status: task.status, priority: task.priority, since: task.since } : { ...task.freeform };
+      if (spec.noPriority) delete args.priority;
+      const valid = args.status === task.status && args.priority === task.priority && args.since === task.since;
+      call(spec.name, args, valid ? { ticket_ids: task.ids } : { message: !args.priority ? 'priority is required' : 'Unsupported filter value' }, { error: !valid });
+      return valid ? outcome(true, 'Filters matched the API contract and returned the intended tickets.') :
+        outcome(false, !args.priority ? 'All three filters are needed to narrow this search.' : 'Freeform strings left the agent guessing the backend vocabulary and date format.');
+    }
+
+    const deliveryTool = tool('get_delivery_receipt', 'Fetch a delivery receipt. Accepts a delivery ID.', 'delivery_id: string');
+    function recoverDelivery(surface, task, call) {
+      const spec = findTool(surface, deliveryTool.name);
+      const args = { delivery_id: task.ref };
+      if (task.ref === task.canonical) {
+        call(spec.name, args, { receipt: task.receipt });
+        return outcome(true, 'Retrieved the receipt without needing recovery.');
+      }
+      const response = spec.hint === 'structured' ? {
+        code: 'UNKNOWN_DELIVERY_ID', valid_ids: [task.canonical],
+        next: { tool: spec.name, arguments: { delivery_id: task.canonical } }
+      } : { message: spec.hint === 'verbose' ? 'Delivery not found. IDs may vary by system or record type. Check what you entered and try again.' : 'Error 400' };
+      call(spec.name, args, response, { error: true });
+      if (response.next) {
+        call(response.next.tool, response.next.arguments, { receipt: task.receipt });
+        return outcome(true, 'Used the validated replacement ID and recovered in one retry.');
+      }
+      call(spec.name, args, response, { error: true });
+      return outcome(false, 'The retry repeated the same arguments: the error did not supply a usable replacement.');
+    }
+
+    const eventTool = tool('list_events', 'List events in chronological order for a service.', 'service: string', { output: 'All 400 raw records · about 18,000 tokens' });
+    const pagePatch = {
+      params: 'service: string · limit: 1–20 · cursor?: string · fields?: string[]',
+      output: '20 records/page · next_cursor + truncation summary', paged: true
+    };
+    const capPatch = { output: 'First record only · no continuation cursor', paged: false, headOnly: true };
+    function inspectEvents(surface, task, call) {
+      const spec = findTool(surface, eventTool.name);
+      const args = { service: task.service };
+      if (spec.paged) {
+        Object.assign(args, { limit: 20, fields: ['id', 'kind', 'at'] });
+        const makePage = offset => {
+          const records = Array.from({ length: args.limit }, (_, i) => {
+            const id = 'E-' + String(offset + i + 1).padStart(3, '0');
+            const at = '09:' + String(11 + offset + i).padStart(2, '0') + 'Z';
+            return id === task.event.id ? task.event : { id, kind: offset + i === 0 ? 'boot' : 'heartbeat', at };
+          });
+          const next = offset + records.length;
+          return { records, omitted: 400 - next, next_cursor: 'event:' + next };
+        };
+        const page = makePage(0);
+        call(spec.name, args, page);
+        if (!page.records.some(record => record.kind === task.event.kind)) {
+          call(spec.name, { ...args, cursor: page.next_cursor }, makePage(args.limit));
+        }
+        return outcome(true, 'Read the projected fields and followed the cursor only when needed.');
+      }
+      if (spec.headOnly) {
+        call(spec.name, args, { records: [{ id: 'E-001', kind: 'boot' }], next_cursor: null });
+        return outcome(false, 'The matching event was not the first record, and there is no cursor to continue.');
+      }
+      call(spec.name, args, { records: 400, delivered: 8, first_record: { id: 'E-001', kind: 'boot' }, message: 'Agent context truncated the raw response; matching record lost' }, { responseTokens: 18000 });
+      return outcome(false, 'The raw payload exceeded the context allowance before the agent could extract the requested event.');
+    }
+
+    const coreTools = [
+      tool('resolve_project', 'Resolve a project slug to a canonical ID.', 'slug: string', { operation: 'resolve' }),
+      tool('get_project_owner', 'Find the current owner of the project.', 'project_id: string', { operation: 'owner' }),
+      tool('get_release_window', 'Return the upcoming release window for the project.', 'project_id: string', { operation: 'release' }),
+      tool('get_on_call', 'Find the engineer currently on call for a project.', 'project_id: string', { operation: 'oncall' })
+    ];
+    const noiseTools = [
+      ['find_project_v1', 'Resolve a project slug to a canonical ID.', 'resolve'],
+      ['project_owner_alias', 'Find the current owner of the project.', 'owner'],
+      ['oncall_v1', 'Find the engineer currently on call for a project.', 'oncall'],
+      ['project_name', 'Get the project display name.'],
+      ['get_project_url', 'Get the project homepage.'],
+      ['project_icon', 'Get the project icon metadata.'],
+      ['project_color', 'Read the legacy project color tag.'],
+      ['project_creation_date', 'Read the date a project was created.'],
+      ['project_updated_at', 'Read the last raw update timestamp.'],
+      ['project_description_v1', 'Read the old project description.'],
+      ['list_labels_v1', 'Return labels from before the workspace migration.'],
+      ['get_label_count', 'Count labels assigned to a project.'],
+      ['get_project_region', 'Find the project hosting region.'],
+      ['get_billing_ref', 'Read the project billing reference.'],
+      ['get_workspace_theme', 'Read the workspace theme.'],
+      ['get_project_pin', 'Read the workspace pin position.'],
+      ['read_project_tagline', 'Read the project tagline.'],
+      ['legacy_project_size', 'Read the retired project size field.'],
+      ['project_watch_flag', 'Read the current watch flag.'],
+      ['get_project_rank', 'Read the legacy sort rank.']
+    ].map(([name, description, operation]) => tool(name, description, 'project: string', { operation, obsolete: true }));
+    function selectOperation(surface, operation) {
+      const candidates = surface.filter(t => t.operation === operation);
+      return surface.length > 15 ? candidates[0] : candidates.find(t => !t.obsolete) ?? candidates[0];
+    }
+    function projectLookup(surface, task, call) {
+      const resolver = selectOperation(surface, 'resolve');
+      const target = selectOperation(surface, task.operation);
+      if (!resolver || !target) {
+        call('planner', { operation: task.operation }, { message: 'Required tool not in registry' }, { note: true, error: true });
+        return outcome(false, 'Pruning removed a tool the suite still needs.');
+      }
+      if (resolver.obsolete) {
+        call(resolver.name, { project: task.slug }, { project_id: 'v1/' + task.slug });
+      } else {
+        call(resolver.name, { slug: task.slug }, { project_id: task.id });
+      }
+      const ok = !target.obsolete && !resolver.obsolete;
+      call(target.name, { project_id: resolver.obsolete ? 'v1/' + task.slug : task.id },
+        ok ? { [task.operation]: task.answer } : { message: target.obsolete ? 'Retired alias' : 'Canonical project ID required' }, { error: !ok });
+      return ok ? outcome(true, 'Used the current registry entries and canonical project ID.') :
+        outcome(false, 'The crowded registry surfaced a legacy alias before the current tool.');
+    }
+
+    const dbReaders = [
+      tool('find_database', 'Resolve a database name to an ID.', 'name: string'),
+      tool('get_db_owner', 'Find the owner of a database.', 'database_id: string'),
+      tool('get_db_region', 'Find the database region.', 'database_id: string'),
+      tool('get_backup_status', 'Read backup status.', 'database_id: string')
+    ];
+    const dbSummary = tool('summarize_database', 'Read owner, region and backup status together.', 'name: string', { output: 'owner, region, backup' });
+    const dbManager = tool('manage_database', 'Perform assorted database actions with an action and generic payload.', 'action: string · payload: object');
+    const dbWriters = [
+      tool('rename_database', 'Change the display name without moving the database.', 'database_id: string · new_name: string'),
+      tool('schedule_backup', 'Schedule a backup in a UTC time window.', 'database_id: string · window_utc: HH:MM')
+    ];
+    const dbGateway = tool('database_gateway', 'Perform any database operation through one generic action and payload.', 'action: string · payload: object');
+    function databaseWorkflow(surface, task, call) {
+      const { name, id, owner, region, backup, write, value } = task;
+      if (!write) {
+        if (findTool(surface, dbGateway.name)) {
+          call(dbGateway.name, { action: 'overview', payload: { name } }, { message: 'Unknown action' }, { error: true });
+          return outcome(false, 'The gateway hid the read workflow behind an unspecified action.');
+        }
+        if (findTool(surface, dbSummary.name)) {
+          call(dbSummary.name, { name }, { owner, region, backup });
+        } else {
+          call('find_database', { name }, { database_id: id });
+          call('get_db_owner', { database_id: id }, { owner });
+          call('get_db_region', { database_id: id }, { region });
+          call('get_backup_status', { database_id: id }, { backup });
+        }
+        return outcome(true, 'Returned all three read fields.');
+      }
+      if (!findTool(surface, write)) {
+        call(findTool(surface, dbGateway.name)?.name ?? dbManager.name, { action: write, payload: { database_id: id, value } }, { message: 'Invalid payload for action' }, { error: true });
+        return outcome(false, 'The generic payload did not describe the operation-specific required field.');
+      }
+      const field = write === 'rename_database' ? 'new_name' : 'window_utc';
+      call(write, { database_id: id, [field]: value }, { updated: true, [field]: value });
+      return outcome(true, 'Used a dedicated write with the correct required field.');
+    }
+
+    const consolidate = lever('consolidate', 'shape', 'Bundle the order workflow', 'Replace four CRUD reads with one summary that takes an email.');
+    const describeCorpora = lever('boundaries', 'route', 'Declare corpus boundaries', 'Give each tool explicit Use when / Do NOT use for guidance.');
+    const strictFilters = lever('strict', 'schema', 'Publish precise filter types', 'Expose status and priority enums plus ISO calendar dates.');
+    const structuredErrors = lever('recovery', 'error', 'Return an actionable error', 'Include a code, valid delivery IDs and exact retry arguments.');
+    const paginate = lever('page', 'output', 'Project fields and paginate', 'Return 20 slim records, an omission count and a continuation cursor.');
+    const prune = lever('prune', 'count', 'Retire aliases and unused getters', 'Remove duplicate and unused endpoints; preserve workflow coverage.');
+    const oneRecord = lever('one', 'output', 'Enforce a one-record cap', 'Guarantee a tiny payload by returning just the first record.');
+    const removeResolver = lever('removeResolver', 'count', 'Drop the ID lookup', 'Trim another slot and let callers provide their own project ID.');
+    const orderTasks = [
+      { title: 'Track Maya’s order', prompt: 'What was in maya@example.test’s latest order, and where is it now?', email: 'maya@example.test', user: 'U-17', order: 'O-304', items: ['lamp', 'bulb'], shipment: 'In transit' },
+      { title: 'Check Sam’s shipment', prompt: 'Show the items and delivery status for sam@example.test’s latest order.', email: 'sam@example.test', user: 'U-26', order: 'O-488', items: ['shelf'], shipment: 'Delivered' },
+      { title: 'Answer Jo’s support request', prompt: 'For jo@example.test, confirm the latest order contents and shipping status.', email: 'jo@example.test', user: 'U-39', order: 'O-512', items: ['desk mat'], shipment: 'Awaiting pickup' }
+    ];
+    const knowledgeTasks = [
+      { title: 'Set up SSO', prompt: 'Where do customers enable SSO?', scope: 'public', query: 'SSO setup', answer: 'Settings → Identity → Enable SSO' },
+      { title: 'Check refund policy', prompt: 'What is the internal approval rule for refunds over $500?', scope: 'internal', query: 'refund approval over $500', answer: 'Finance lead approval required' },
+      { title: 'Rotate a client secret', prompt: 'Find the customer-facing instructions for rotating an OAuth secret.', scope: 'public', query: 'OAuth secret rotation', answer: 'Create a second secret, migrate clients, then revoke the old secret' }
+    ];
+    const ticketTasks = [
+      { title: 'Find urgent active tickets', prompt: 'Find open P1 tickets since March 1, 2026.', status: 'OPEN', priority: 'P1', since: '2026-03-01', freeform: { status: 'open', priority: 'urgent', since: 'March 1' }, ids: ['T-14', 'T-18'] },
+      { title: 'Review stalled work', prompt: 'Find blocked P2 tickets since March 4, 2026.', status: 'BLOCKED', priority: 'P2', since: '2026-03-04', freeform: { status: 'stalled', priority: 'medium', since: '03/04/26' }, ids: ['T-42'] },
+      { title: 'Audit closed tickets', prompt: 'Find closed P3 tickets since March 5, 2026.', status: 'CLOSED', priority: 'P3', since: '2026-03-05', freeform: { status: 'done', priority: 'low', since: 'last Thursday' }, ids: ['T-47'] }
+    ];
+    const receiptTasks = [
+      { title: 'Recover a legacy reference', prompt: 'Retrieve the receipt for delivery legacy-19.', ref: 'legacy-19', canonical: 'DLV-0919', receipt: 'RCPT-219' },
+      { title: 'Resolve a short reference', prompt: 'Get the signed delivery receipt for reference 302.', ref: '302', canonical: 'DLV-0302', receipt: 'RCPT-302' },
+      { title: 'Check a current reference', prompt: 'Verify the receipt for delivery DLV-0061.', ref: 'DLV-0061', canonical: 'DLV-0061', receipt: 'RCPT-061' }
+    ];
+    const eventTasks = [
+      { title: 'Locate the billing timeout', prompt: 'When did billing record its first timeout after rollout?', service: 'billing', event: { id: 'E-031', kind: 'timeout', at: '09:41Z' } },
+      { title: 'Find a worker restart', prompt: 'Find the first restart recorded by the queue worker after rollout.', service: 'queue', event: { id: 'E-012', kind: 'restart', at: '09:22Z' } },
+      { title: 'Identify search degradation', prompt: 'Find the first degraded event for search after rollout.', service: 'search', event: { id: 'E-027', kind: 'degraded', at: '09:37Z' } }
+    ];
+    const projectTasks = [
+      { title: 'Find a project owner', prompt: 'Who owns the project atlas?', slug: 'atlas', id: 'PRJ-31', operation: 'owner', answer: 'Platform' },
+      { title: 'Check release timing', prompt: 'When is the next release window for harbor?', slug: 'harbor', id: 'PRJ-19', operation: 'release', answer: 'Thursday 18:00 UTC' },
+      { title: 'Identify the on-call engineer', prompt: 'Who is on call for beacon?', slug: 'beacon', id: 'PRJ-72', operation: 'oncall', answer: 'R. Kim' }
+    ];
+    const databaseTasks = [
+      { title: 'Audit a database', prompt: 'Summarize the owner, region and backup status of analytics.', name: 'analytics', id: 'DB-41', owner: 'Data Platform', region: 'eu-west', backup: 'Current' },
+      { title: 'Rename the reporting database', prompt: 'Rename DB-23 to reporting-live.', id: 'DB-23', write: 'rename_database', value: 'reporting-live' },
+      { title: 'Schedule the backup', prompt: 'Set a 02:30 UTC backup window for DB-62.', id: 'DB-62', write: 'schedule_backup', value: '02:30' }
+    ];
+
+    function customerSurface(active) {
+      if (active.has('gateway')) return [tool('commerce_gateway', 'Execute any commerce operation.', 'request: string (serialized endpoints)')];
+      return active.has('consolidate') ? [summaryTool] : customerTools;
+    }
+    function knowledgeSurface(active) {
+      if (active.has('mergeDescriptions')) return revise(knowledgeTools, Object.fromEntries(knowledgeTools.map(t => [t.name, { description: 'The primary search tool for all questions.' }])));
+      return active.has('boundaries') ? revise(knowledgeTools, boundaries) : knowledgeTools;
+    }
+    function ticketSurface(active) {
+      const strict = active.has('strict');
+      const noPriority = active.has('dropPriority');
+      const params = strict ? ticketSchema : ticketTool.params;
+      return [{ ...ticketTool, params: noPriority ? params.replace(/ · priority:[^·]+/, '') : params, strict, noPriority }];
+    }
+    function deliverySurface(active) {
+      return [active.has('recovery') ? { ...deliveryTool, error: '{ code, valid_ids, next: { tool, arguments } }', hint: 'structured' } :
+        active.has('verbose') ? { ...deliveryTool, error: '{ message: extended explanation }', hint: 'verbose' } : deliveryTool];
+    }
+    function eventSurface(active) {
+      return [{ ...eventTool, ...(active.has('one') ? capPatch : active.has('page') ? pagePatch : {}) }];
+    }
+    function projectSurface(active) {
+      return [
+        ...(active.has('prune') ? [] : noiseTools),
+        ...coreTools.filter(t => !active.has('removeResolver') || t.operation !== 'resolve')
+      ];
+    }
+    function databaseSurface(active) {
+      if (active.has('dbGateway')) return [dbGateway];
+      return [...(active.has('dbRead') ? [dbSummary] : dbReaders), ...(active.has('dbWrite') ? dbWriters : [dbManager])];
+    }
+
+    const LEVELS = [
+      {
+        title: 'REST Wrapper Overload', label: 'WORKFLOW COMPRESSION',
+        brief: 'Support needs the contents and shipment of a customer’s latest order. The CRUD wrappers return correct data, but every lookup costs the agent a round-trip.',
+        targets: { accuracy: 100, steps: 1.5, tokens: 600, tools: 4 },
+        levers: [consolidate, lever('gateway', 'shape', 'Expose one universal gateway', 'Collapse all endpoints into a single free-form request argument.')],
+        tasks: orderTasks, surface: customerSurface, execute: orderWorkflow,
+        debrief: 'The summary tool owns the joins and exposes a typed, stable outcome. Bundling a coherent read workflow removes round-trips without hiding intent behind a generic gateway.'
+      },
+      {
+        title: 'Twin Descriptions', label: 'INTENT ROUTING',
+        brief: 'Customer docs and staff runbooks answer different questions. The agent sees two nearly identical descriptions and sends public setup requests to the staff corpus.',
+        targets: { accuracy: 100, steps: 1, tokens: 650, tools: 2 },
+        levers: [lever('mergeDescriptions', 'route', 'Use one product vocabulary', 'Give both search tools the same short description.'), describeCorpora],
+        tasks: knowledgeTasks, surface: knowledgeSurface, execute: routeKnowledge,
+        debrief: 'Explicit positive and negative boundaries separate the two corpora. The names alone were not enough to route a near-match.'
+      },
+      {
+        title: 'Loose Strings, Bad Calls', label: 'TYPED INPUTS',
+        brief: 'Ticket search accepts strings, but the backend expects exact workflow codes and ISO dates. Stop making the agent infer the allowed vocabulary.',
+        targets: { accuracy: 100, steps: 1, tokens: 550, tools: 1 },
+        levers: [strictFilters, lever('dropPriority', 'schema', 'Remove the priority field', 'Simplify the call by leaving one less field for the agent to fill out.')],
+        tasks: ticketTasks, surface: ticketSurface, execute: filterTickets,
+        debrief: 'Enums and a documented date format constrain generation before the call. Keeping priority required preserves the ability to answer the full request.'
+      },
+      {
+        title: 'Opaque 500s', label: 'RECOVERABLE FAILURES',
+        brief: 'Customers quote legacy and short delivery IDs. The API knows their replacements, but a generic failure makes the agent retry the same invalid input.',
+        targets: { accuracy: 100, steps: 2, tokens: 650, tools: 1 },
+        levers: [lever('verbose', 'error', 'Expand the human-readable error', 'Explain in prose that IDs can vary across systems.'), structuredErrors],
+        tasks: receiptTasks, surface: deliverySurface, execute: recoverDelivery,
+        debrief: 'A machine-readable code and exact retry arguments let the agent change course. More prose without a usable next move would not have helped.'
+      },
+      {
+        title: 'Context Flood', label: 'BOUNDED OUTPUT',
+        brief: 'Each event search spills 400 raw records into the context window. The tasks need specific events, not the full payload or just the first record.',
+        targets: { accuracy: 100, steps: 2, tokens: 1800, tools: 1 },
+        levers: [paginate, oneRecord],
+        tasks: eventTasks, surface: eventSurface, execute: inspectEvents,
+        debrief: 'Field projection cuts noise and pagination lets the agent continue deliberately. The omission count and cursor distinguish a partial result from an exhausted search.'
+      },
+      {
+        title: 'The 24-Tool Swamp', label: 'REGISTRY HYGIENE',
+        brief: 'A four-tool project workflow is buried among 20 legacy aliases and single-field getters. Trim the registry without cutting the canonical ID lookup.',
+        targets: { accuracy: 100, steps: 2, tokens: 800, tools: 15 },
+        levers: [removeResolver, prune],
+        tasks: projectTasks, surface: projectSurface, execute: projectLookup,
+        debrief: 'Removing unused and duplicate tools shrinks the schema budget and removes distracting aliases. The ID resolver earns its slot because downstream calls depend on it.'
+      },
+      {
+        title: 'Split or Consolidate?', label: 'ASYMMETRIC SURFACES',
+        brief: 'Four chained lookups are too costly for a common database overview, but renaming a database and scheduling a backup require different write contracts.',
+        targets: { accuracy: 100, steps: 1, tokens: 550, tools: 3 },
+        levers: [
+          lever('dbRead', 'shape', 'Bundle the overview reads', 'Return owner, region and backup status from one named workflow.'),
+          lever('dbWrite', 'shape', 'Split the write operations', 'Publish separate tools for rename and backup scheduling.'),
+          lever('dbGateway', 'shape', 'Replace everything with one gateway', 'Expose a generic action and payload for reads and writes.')
+        ],
+        tasks: databaseTasks, surface: databaseSurface, execute: databaseWorkflow,
+        debrief: 'Reads that predictably happen together can share a workflow. Writes with different required inputs and effects should have distinct, explicit contracts.'
+      },
+      {
+        title: 'Production Surface', label: 'CAPSTONE · RELEASE GATE',
+        brief: 'A support agent ships with 18 tools, competing search descriptions, loose ticket filters, opaque receipt errors and giant event logs. Fix every path without sacrificing task coverage.',
+        targets: { accuracy: 100, steps: 2, tokens: 2700, tools: 15 },
+        levers: [describeCorpora, strictFilters, structuredErrors, paginate, prune, oneRecord,
+          lever('dropPriority', 'schema', 'Remove the priority field', 'Shorten the ticket schema and let the agent infer priority.')],
+        tasks: [knowledgeTasks[0], ticketTasks[0], receiptTasks[0], eventTasks[0]],
+        surface: active => [
+          ...(active.has('prune') ? [] : noiseTools.slice(0, 13)),
+          ...knowledgeSurface(active), ...ticketSurface(active), ...deliverySurface(active), ...eventSurface(active)
+        ],
+        execute: (surface, task, call) => {
+          if (task.scope) return routeKnowledge(surface, task, call);
+          if (task.status) return filterTickets(surface, task, call);
+          if (task.ref) return recoverDelivery(surface, task, call);
+          return inspectEvents(surface, task, call);
+        },
+        debrief: 'The launch surface passes because each contract does its own job: fewer distractions, distinct routes, typed filters, actionable recovery and explicitly bounded results.'
+      }
+    ];
+  </script>
+  <script type="text/babel">
+    const { useRef, useState } = React;
+    const pad = n => String(n).padStart(2, '0');
+    const EMPTY = new Set();
+    const fields = [['description', 'Description'], ['params', 'Parameters'], ['error', 'Error shape'], ['output', 'Output cap']];
+    const manual = [
+      ['Consolidate predictable joins; split divergent effects', 'Give a common multi-call read a single meaningful name and typed output. Keep writes with different required inputs separate.'],
+      ['Publish literal input contracts', 'Use enums for finite sets, name required fields and expose dates in a stable format such as ISO 8601.'],
+      ['Describe the routing boundary', 'Say when to use a tool and when not to. Distinguish adjacent tools by purpose or data scope, not by synonyms.'],
+      ['Give failures a next move', 'Return stable error codes, valid values when available, and a concrete next call. Do not rely on the agent to parse vague prose.'],
+      ['Bound results without hiding them', 'Project only the necessary fields. Include a cursor and omission count so the agent knows how to continue and when to stop.'],
+      ['Make each tool earn its slot', 'Remove dead endpoints and aliases before cutting capabilities. The simulator models increased selection pressure above 15 tools; real limits depend on the agent and task.']
+    ];
+
+    function FieldManual({ dialog }) {
+      return <dialog ref={dialog} aria-labelledby="manual-heading">
+        <div className="section-head">
+          <h2 id="manual-heading">Field Manual</h2>
+          <form method="dialog"><button className="button">Close</button></form>
+        </div>
+        <dl className="manual-list">
+          {manual.map(([title, detail]) => <div key={title}><dt>{title}</dt><dd>{detail}</dd></div>)}
+        </dl>
+        <p className="muted">This is a deterministic teaching model, not a benchmark for a live LLM. A step is an actual tool call, including retries. Suite tokens estimate active definitions presented once per task plus the task’s calls and responses.</p>
+      </dialog>;
+    }
+
+    function Inspector({ surface, baseline, name, onSelect }) {
+      const changed = t => {
+        const original = findTool(baseline, t.name);
+        return !original || fields.some(([key]) => original[key] !== t[key]);
+      };
+      const selected = findTool(surface, name) ?? surface.find(changed) ?? surface[0];
+      const previous = findTool(baseline, selected.name);
+      const removed = baseline.length - baseline.filter(t => findTool(surface, t.name)).length;
+      const added = surface.filter(t => !findTool(baseline, t.name)).length;
+      const revised = surface.filter(t => findTool(baseline, t.name) && changed(t)).length;
+      return <section className="panel" aria-labelledby="inspector">
+        <div className="section-head">
+          <h2 id="inspector">Tool Surface Inspector</h2><span className="section-kicker">{surface.length} active</span>
+        </div>
+        <p className="registry-note">
+          {added || removed || revised ? <><b>LIVE DIFF</b> · +{added} added / −{removed} removed / ~{revised} revised</> : 'Baseline definitions · switch a lever to inspect the live diff.'}
+        </p>
+        <select aria-label="Inspect active tool" value={selected.name} onChange={e => onSelect(e.target.value)}>
+          {surface.map(t => <option key={t.name} value={t.name}>{t.name}{changed(t) ? '  •  ' + (findTool(baseline, t.name) ? 'revised' : 'added') : ''}</option>)}
+        </select>
+        <dl className="definition">
+          {fields.map(([key, label]) => <div key={key}><dt>{label}</dt><dd className={previous?.[key] !== selected[key] ? 'changed' : ''}>{selected[key]}</dd></div>)}
+        </dl>
+      </section>;
+    }
+
+    function TracePanel({ results, taskIndex, onSelect }) {
+      const current = results.tasks[taskIndex];
+      return <section className="panel" aria-labelledby="tasks">
+        <div className="section-head">
+          <h2 id="tasks">Task Suite &amp; Agent Traces</h2>
+          <span className="section-kicker">{results.tasks.filter(task => task.ok).length}/{results.tasks.length} tasks passed</span>
+        </div>
+        <div className="task-list">
+          {results.tasks.map((task, i) => <button key={task.title} className="task" aria-pressed={taskIndex === i} onClick={() => onSelect(i)}>
+            <span>{pad(i + 1)} · {task.title}</span><span className={'status ' + (task.ok ? 'pass' : 'fail')}>{task.ok ? 'PASS' : 'FAIL'}</span>
+          </button>)}
+        </div>
+        <p className="prompt">“{current.prompt}”</p>
+        <div className="result-line">
+          <p className="reason">{current.reason}</p>
+          <span className="status">{current.tokens.toLocaleString('en-US')} trace tokens</span>
+        </div>
+        <ol className="trace">
+          {current.trace.map((entry, i) => <li key={i} className={entry.error ? 'error' : ''}>
+            <div className="result-line"><strong className="line-title">{pad(i + 1)} / {entry.name}</strong><span className="cost">{entry.tokens.toLocaleString('en-US')} tok</span></div>
+            <pre><span className="direction">{entry.note ? 'plan > ' : 'args > '}</span>{JSON.stringify(entry.args)}</pre>
+            <pre><span className="direction">{entry.error ? 'error < ' : 'result < '}</span>{JSON.stringify(entry.result)}</pre>
+          </li>)}
+        </ol>
+      </section>;
+    }
+
+    function App() {
+      const [index, setIndex] = useState(0);
+      const [solved, setSolved] = useState(EMPTY);
+      const [active, setActive] = useState(EMPTY);
+      const [lastRun, setLastRun] = useState(EMPTY);
+      const [taskIndex, setTaskIndex] = useState(0);
+      const [toolName, setToolName] = useState('');
+      const [complete, setComplete] = useState(false);
+      const dialog = useRef(null);
+      const completion = useRef(null);
+      const level = LEVELS[index];
+      const baseline = level.surface(EMPTY);
+      const surface = level.surface(active);
+      const results = simulate(level, level.surface(lastRun));
+      const dirty = active.size !== lastRun.size || [...active].some(id => !lastRun.has(id));
+      const pass = !dirty && results.passed;
+
+      function reset() {
+        setActive(EMPTY);
+        setLastRun(EMPTY);
+        setTaskIndex(0);
+        setToolName('');
+      }
+      function openLevel(i) {
+        reset();
+        setIndex(i);
+        setComplete(false);
+        window.scrollTo(0, 0);
+      }
+      function toggle(id) {
+        const next = new Set(active);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        setActive(next);
+        setToolName('');
+        setComplete(false);
+      }
+      function run() {
+        setLastRun(active);
+        if (simulate(level, surface).passed) setSolved(new Set([...solved, index]));
+      }
+      function finish() {
+        setComplete(true);
+        window.scrollTo(0, 0);
+      }
+      React.useEffect(() => {
+        if (complete) completion.current?.focus();
+      }, [complete]);
+
+      return <>
+        <div className="grid-bg" aria-hidden="true"></div><div className="scanlines" aria-hidden="true"></div>
+        <div className="app">
+          <header>
+            <div className="topbar">
+              <a href="../../">← Agentic Games</a>
+              <button className="button" onClick={() => dialog.current.showModal()}>Field Manual</button>
+            </div>
+            <div className="hero">
+              <div><div className="eyebrow">Tool &amp; API Design for Agents</div><h1>TOOL FORGE</h1><p className="subtitle">Tool Workbench &amp; Simulator</p></div>
+              <div className="hud">
+                <div><div className="stat-label">Level</div><strong>{pad(index + 1)} / {pad(LEVELS.length)}</strong></div>
+                <div><div className="stat-label">Score · solved</div><strong>{pad(solved.size)} / {pad(LEVELS.length)}</strong></div>
+              </div>
+            </div>
+          </header>
+          <nav className="levels" aria-label="Level selector">
+            {LEVELS.map((item, i) => <button key={item.title} className="level" aria-current={index === i ? 'step' : undefined}
+              title={item.title} aria-label={`Level ${i + 1}: ${item.title}`} disabled={i > 0 && !solved.has(i - 1)} onClick={() => openLevel(i)}>
+              {pad(i + 1)}{solved.has(i) ? ' ✓' : ''}
+            </button>)}
+          </nav>
+          <main>
+            {complete && <section className="panel completion" tabIndex="-1" ref={completion} aria-labelledby="complete-title">
+              <div className="section-kicker">Release approved</div><h2 id="complete-title">Forge Complete · {solved.size}/{LEVELS.length} levels solved</h2>
+              <p>All eight tool surfaces cleared their release gates. Replay any level above or reset the range for a fresh run.</p>
+              <div className="actions"><button className="button primary" onClick={() => { setSolved(EMPTY); openLevel(0); }}>Play Again</button></div>
+            </section>}
+            <div className="layout">
+              <div className="column">
+                <section className="panel mission" aria-labelledby="mission">
+                  <div className="section-kicker">Level {pad(index + 1)} // {level.label}</div>
+                  <h2 id="mission">{level.title}</h2><p>{level.brief}</p>
+                  <dl className="targets" aria-label="Target metrics">
+                    {metricRows(level, results.metrics).map(row => <div key={row.key}><dt>{row.label}</dt><dd>{row.target}</dd></div>)}
+                  </dl>
+                </section>
+                <section className="panel" aria-labelledby="levers">
+                  <div className="section-head"><h2 id="levers">Design Levers</h2><span className="section-kicker">{active.size} enabled</span></div>
+                  {Object.entries(GROUPS).filter(([group]) => level.levers.some(l => l.group === group)).map(([group, label]) =>
+                    <div className="lever-group" key={group}>
+                      <h3 className="lever-label">{label}</h3>
+                      {level.levers.filter(l => l.group === group).map(l => <label key={l.id} className={'lever' + (active.has(l.id) ? ' on' : '')}>
+                        <input type="checkbox" checked={active.has(l.id)} onChange={() => toggle(l.id)}/>
+                        <span><strong>{l.title}</strong><small>{l.detail}</small></span>
+                      </label>)}
+                    </div>
+                  )}
+                </section>
+                <Inspector surface={surface} baseline={baseline} name={toolName} onSelect={setToolName}/>
+              </div>
+              <div className="column">
+                <section className="panel" aria-labelledby="simulator">
+                  <div className="section-head">
+                    <h2 id="simulator">Simulator</h2>
+                    <span aria-live="polite" className={'status' + (dirty ? '' : pass ? ' pass' : ' fail')}>
+                      {dirty ? 'UNTESTED CHANGES' : pass ? 'ALL TARGETS MET' : 'TARGETS NOT MET'}
+                    </span>
+                  </div>
+                  <div className="actions">
+                    <button className="button primary" onClick={run}>Run Simulator</button>
+                    <button className="button" disabled={!active.size && !lastRun.size} onClick={() => { reset(); setComplete(false); }}>Reset Levers</button>
+                    {pass && (index + 1 < LEVELS.length ?
+                      <button className="button" onClick={() => openLevel(index + 1)}>Next Level →</button> :
+                      <button className="button" onClick={finish}>Finish Campaign →</button>)}
+                  </div>
+                  <div className="metrics" aria-label="Simulator metrics">
+                    {metricRows(level, results.metrics).map(row => <div key={row.key} className="metric">
+                      <div className="stat-label">{row.label}</div><strong>{row.value}</strong>
+                      <div className={'status ' + (row.pass ? 'pass' : 'fail')}>{row.pass ? 'PASS' : 'FAIL'} <span className="target">{row.target}</span></div>
+                    </div>)}
+                  </div>
+                  <p className="meter-note">
+                    {dirty ? 'Metrics and traces show the last run. Run Simulator to test the workbench.' :
+                      `${lastRun.size ? 'Refactored' : 'Baseline'} run · ${results.schemaTokens.toLocaleString('en-US')} definition tokens per task + call and response tokens.`}
+                  </p>
+                </section>
+                {pass && <section className="panel solved" aria-label="Level solved">
+                  <div className="section-kicker">✓ Level Solved</div><p>{level.debrief}</p>
+                </section>}
+                <TracePanel results={results} taskIndex={taskIndex} onSelect={setTaskIndex}/>
+              </div>
+            </div>
+          </main>
+          <FieldManual dialog={dialog}/>
+        </div>
+      </>;
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+  </script>
+</body>
+</html>
