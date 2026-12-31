@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Tune a live retrieval pipeline against eight hands-on RAG and grounding challenges.">
+  <title>Retrieval Bench — Agentic Games</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone@7/babel.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0a100d;
+      --panel: #101b15;
+      --inset: #0c1510;
+      --line: #2b4134;
+      --mint: #85ffa8;
+      --cyan: #82e3f3;
+      --amber: #ffca76;
+      --red: #ff8b89;
+      --text: #d1e7d9;
+      --muted: #9bb6a6;
+      font-family: "JetBrains Mono", monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--text); background: var(--bg); line-height: 1.55; }
+    body::before, body::after { content: ""; position: fixed; inset: 0; pointer-events: none; }
+    body::before {
+      background: linear-gradient(#36594938 1px, transparent 1px), linear-gradient(90deg, #36594938 1px, transparent 1px);
+      background-size: 36px 36px; mask-image: radial-gradient(ellipse at top, #000, transparent 85%);
+    }
+    body::after { z-index: 2; background: repeating-linear-gradient(transparent 0 3px, #9ee6b208 3px 4px); }
+    h1, h2, h3, p { margin: 0; }
+    button, select { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled, select:disabled { cursor: default; }
+    button, select, .link { border: 1px solid var(--line); border-radius: 4px; color: var(--text); background: var(--inset); }
+    button, .link { padding: 7px 12px; font-size: .75rem; }
+    button:not(:disabled):hover, .link:hover, select:not(:disabled):hover { border-color: var(--mint); color: var(--mint); }
+    a { color: var(--cyan); }
+    :focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+    main { position: relative; max-width: 1260px; margin: auto; padding: 22px clamp(12px, 3vw, 36px); }
+    .mast, .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+    .mast, .panel-head, .hud, .actions, .metrics, .badges { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .mast, .panel-head, .actions { justify-content: space-between; }
+    .mast { padding: 13px 16px; }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .brand strong { display: block; color: var(--mint); font-size: 1rem; }
+    .lamp { width: 9px; height: 9px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 16px #85ffa890; }
+    .eyebrow { color: var(--muted); font-size: .68rem; text-transform: uppercase; letter-spacing: .12em; }
+    .hud { gap: 13px; }
+    .hud-count { color: var(--mint); font-size: .78rem; }
+    .link { display: inline-block; text-decoration: none; }
+    .hero { padding: clamp(18px, 3vw, 34px) 0 18px; }
+    .hero .eyebrow { color: var(--cyan); }
+    h1 { font-family: "Space Mono", monospace; font-size: clamp(1.8rem, 4.3vw, 3.25rem); line-height: 1.12; letter-spacing: -.055em; margin: 5px 0 10px; }
+    .brief { color: var(--text); font-size: .87rem; max-width: 86ch; }
+    .stages { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin: 0 0 14px; }
+    .stages button { display: flex; align-items: center; justify-content: space-between; gap: 3px; min-width: 0; color: var(--muted); padding: 7px 9px; }
+    .stages button[aria-current="step"] { border-color: var(--mint); background: #173224; color: var(--mint); }
+    .stages .done { color: var(--mint); }
+    .layout { display: grid; grid-template-columns: minmax(285px, .85fr) minmax(0, 1.35fr); align-items: start; gap: 14px; }
+    .panel { padding: 15px; margin-bottom: 12px; }
+    .panel-head { margin-bottom: 12px; }
+    h2 { font-size: .88rem; letter-spacing: .08em; text-transform: uppercase; color: var(--cyan); }
+    .tip, .takeaway { background: #231e12; border-left: 3px solid var(--amber); padding: 10px 12px; margin-bottom: 12px; font-size: .76rem; }
+    .tip strong { color: var(--amber); }
+    .controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .control { display: flex; flex-direction: column; gap: 4px; color: var(--text); font-size: .74rem; }
+    .fixed { color: var(--muted); font-size: .62rem; text-transform: uppercase; }
+    select { padding: 7px 5px; width: 100%; min-height: 36px; }
+    select:disabled { color: var(--muted); opacity: 1; }
+    details > summary { cursor: pointer; color: var(--cyan); }
+    .inspector > summary { font-size: .83rem; font-weight: 700; }
+    .inspector .doc { margin-top: 9px; padding: 8px 9px; background: var(--inset); border: 1px solid var(--line); border-radius: 4px; font-size: .72rem; }
+    .raw { margin: 7px 0; }
+    .chunk-line { border-top: 1px dashed var(--line); padding: 5px 0; color: var(--muted); }
+    .chunk-line b { color: var(--cyan); }
+    .live { color: var(--mint); font-size: .73rem; }
+    progress { display: block; width: 100%; height: 5px; border: 0; border-radius: 3px; background: var(--line); accent-color: var(--mint); overflow: hidden; margin-bottom: 12px; }
+    progress::-webkit-progress-bar { background: var(--line); }
+    progress::-webkit-progress-value { background: var(--mint); }
+    progress::-moz-progress-bar { background: var(--mint); }
+    .query { border: 1px solid var(--line); border-left: 3px solid var(--red); background: var(--inset); border-radius: 4px; padding: 10px; margin-bottom: 8px; }
+    .query.pass { border-left-color: var(--mint); }
+    .query-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 9px; }
+    .query-head h3 { font-size: .83rem; overflow-wrap: anywhere; }
+    .seq { color: var(--muted); font-size: .72rem; padding-top: 1px; }
+    .badge { font-size: .66rem; padding: 1px 6px; border: 1px solid var(--line); border-radius: 3px; white-space: nowrap; }
+    .verdict { color: var(--red); border-color: #774344; }
+    .pass .verdict { color: var(--mint); border-color: #3f7152; }
+    .metrics { color: var(--muted); font-size: .7rem; gap: 5px 12px; margin: 5px 0; }
+    .metrics strong { color: var(--text); }
+    .diagnostic { color: var(--amber); font-size: .72rem; margin: 4px 0; }
+    .trace { font-size: .72rem; }
+    .trace[open] > summary { margin-bottom: 6px; }
+    .trace-info { color: var(--muted); margin: 4px 0; }
+    .hit { margin-top: 6px; padding: 7px 9px; background: #15241c; border: 1px solid var(--line); border-radius: 4px; }
+    .hit header { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 4px; }
+    .hit header strong { color: var(--cyan); }
+    .hit .badge { color: var(--muted); }
+    mark { color: var(--mint); background: #264733; border-radius: 2px; }
+    .actions { margin-top: 13px; }
+    .actions span { font-size: .72rem; color: var(--muted); }
+    .primary { color: #0b1d11; background: var(--mint); border-color: var(--mint); font-weight: 800; }
+    .primary:not(:disabled):hover { color: #0b1d11; background: #b0ffcb; }
+    .primary:disabled { background: #263b2e; color: var(--muted); border-color: var(--line); }
+    .takeaway { border-color: var(--mint); color: var(--text); background: #173224; margin: 12px 0 0; }
+    footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 3px 1px 10px; }
+    dialog { width: min(650px, calc(100% - 24px)); max-height: calc(100% - 24px); background: var(--panel); color: var(--text); border: 1px solid var(--mint); border-radius: 6px; padding: 18px; }
+    dialog::backdrop { background: #060a08db; }
+    dialog dt { color: var(--cyan); font-weight: 700; font-size: .83rem; margin-top: 10px; }
+    dialog dd { margin: 3px 0 0; font-size: .77rem; }
+    .complete { padding: clamp(20px, 5vw, 48px); text-align: center; margin: 20px 0; }
+    .complete .brief, .complete .takeaway { margin: 0 auto 16px; max-width: 80ch; }
+    .complete .takeaway { text-align: left; }
+    .complete button { margin: 5px; }
+    @media (max-width: 740px) { .layout { grid-template-columns: 1fr; gap: 0; } }
+    @media (max-width: 480px) { .stages { grid-template-columns: repeat(4, 1fr); } .mast { padding: 11px; } .panel { padding: 11px; } }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel" data-presets="react">
+    const { useMemo, useState, useRef, useEffect } = React;
+
+    const DEFAULTS = { size: 48, overlap: 0, index: "BM25", filter: "None", rewrite: false, k: 2, rerank: false, threshold: 0 };
+    const CURRENT = { version: "v2" };
+    const ASTER = { tenant: "Aster", version: "v2" };
+    const NOVA = { tenant: "Nova", version: "v2" };
+    const doc = (id, title, text, meta = {}) => ({ id, title, text, meta });
+    const test = (question, evidence = [], scope = {}) => ({ question, evidence, scope });
+    const levels = [
+      {
+        title: "Exact-Match Blindspot", focus: "01 / Index selection",
+        brief: "Keep a hardware helpdesk accurate when customers switch between part numbers and everyday language.",
+        hint: "Inspect the exact identifiers, then try the two queries that use none of the handbook's terminology.",
+        lesson: "Dense and lexical search fail on different queries. Hybrid fusion keeps both semantic paraphrases and exact identifiers in the running.",
+        active: ["index"], start: { index: "Dense" },
+        docs: [
+          doc("H01", "Dock recovery bulletin", "Dock controller ERR-4092 requires a cold reboot. Disconnect the dock power supply for thirty seconds."),
+          doc("H02", "Replacement parts sheet", "Replacement adapter SKU-8841-X delivers 65 watts. Ship the USB-C variant only."),
+          doc("H03", "Thermal field guide", "Thermal protection engages during sustained overheating. Clear the exhaust vents before restarting."),
+          doc("H04", "Dock status reference", "Dock controller ERR-4029 indicates a loose upstream cable. Reseat the cable while leaving power connected."),
+          doc("H05", "Accessory catalog", "Replacement adapter SKU-8841-Y delivers 90 watts. This barrel connector is not interchangeable."),
+          doc("H06", "Returns handbook", "Refund requests require proof of purchase. Submit the original receipt within fifteen days."),
+        ],
+        tests: [
+          test("ERR-4092?", ["requires a cold reboot"]),
+          test("SKU-8841-X?", ["delivers 65 watts"]),
+          test("Device gets too hot?", ["Clear the exhaust vents"]),
+          test("Money back?", ["Submit the original receipt"]),
+        ],
+      },
+      {
+        title: "Chunk Boundary Split", focus: "02 / Chunking",
+        brief: "Policy clauses are being swallowed by oversized chunks or split between windows. Fit complete clauses into a 24-word context budget.",
+        hint: "Open the Corpus Inspector. Look for where the identifying term and its rule land, not just where the document starts.",
+        lesson: "Overlap preserves continuity at a boundary; narrower chunks avoid dragging whole policy pages into the context.",
+        active: ["size", "overlap"], start: { k: 2 }, budget: 24,
+        docs: [
+          doc("C01", "Battery service", "This field note applies to approved repair desks handling routine inspections. Battery exchange requires a signed release. Keep all packaging dry during transit. Retain the outer carton for inspection."),
+          doc("C02", "Field rental", "This field note applies to approved repair desks handling routine inspections. Rental extension requires a supervisor code. Never reuse labels from a previous shipment. Keep the packing slip with its case."),
+          doc("C03", "Loaner return", "This field note applies to approved repair desks handling routine inspections. Loaner return includes a padded case. File any damages before closing the incident. Report cosmetic defects separately."),
+          doc("C04", "Courier pickup", "This field note applies to approved repair desks handling routine inspections. Courier pickup requires a sealed tote. A printed manifest stays outside the bin. Check the address before dispatch."),
+          doc("C05", "Mailroom hours", "This notice describes routine deliveries. The mailroom closes at five on Fridays. Use the external locker for weekend deliveries."),
+        ],
+        tests: [
+          test("Battery exchange signed release?", ["Battery exchange requires a signed release"]),
+          test("Rental extension supervisor code?", ["Rental extension requires a supervisor code"]),
+          test("Loaner return padded case?", ["Loaner return includes a padded case"]),
+          test("Courier pickup sealed tote?", ["Courier pickup requires a sealed tote"]),
+        ],
+      },
+      {
+        title: "Stale Version Conflict", focus: "03 / Metadata scope",
+        brief: "The migration is complete. Serve only v2 billing policies while keeping the archived v1 handbook indexed.",
+        hint: "Watch the counts before and after filtering. A relevant-looking archive can occupy a slot even if you discard it later.",
+        lesson: "Pre-filtering reserves the candidate pool for eligible documents. Post-filtering removes old hits but cannot refill the slots they occupied.",
+        active: ["filter"], start: { filter: "Post-filter" },
+        docs: [
+          doc("V01", "Legacy billing quick reference", "Refund window refund window: 60 days. Invoice approval invoice approval: direct manager. Fee waiver fee waiver: always automatic. Credit limit credit limit: 9000 dollars.", { version: "v1" }),
+          doc("V02", "Archived billing FAQ", "Refund window refund window: 45 days. Invoice approval invoice approval: finance intern. Fee waiver fee waiver: never automatic. Credit limit credit limit: 7000 dollars.", { version: "v1" }),
+          doc("V03", "Refund policy", "Refund window is 30 days. Record original tender before returning funds.", CURRENT),
+          doc("V04", "Invoice policy", "Invoice approval requires the finance controller. Log the identifier in Accounts Payable.", CURRENT),
+          doc("V05", "Waiver policy", "Fee waiver requires a support review. Apply the approved code on the final statement.", CURRENT),
+          doc("V06", "Credit policy", "Credit limit is 2000 dollars. Exemptions are handled separately by underwriting.", CURRENT),
+        ],
+        tests: [
+          test("Refund window?", ["30 days"], CURRENT),
+          test("Invoice approval?", ["requires the finance controller"], CURRENT),
+          test("Fee waiver?", ["requires a support review"], CURRENT),
+          test("Credit limit?", ["2000 dollars"], CURRENT),
+        ],
+      },
+      {
+        title: "Recall vs. Precision", focus: "04 / Candidate depth",
+        brief: "Search an operations archive full of keyword-heavy indexes. Recover policy evidence without sending the whole candidate pool downstream.",
+        hint: "Compare the candidate rank with the final rank. Widening search and widening final context are different operations.",
+        lesson: "A wide initial search finds evidence a shallow search misses. Reranking considers the query and passage together, then sends only three passages downstream.",
+        active: ["k", "rerank"], start: {}, budget: 80,
+        docs: [
+          doc("P01", "Dispatch tag index", "Desk tags: schedule freezer (daily), schedule freezer (weekly); response flood (east), response flood (west); review incident (open), review incident (closed); audit vendor (active), audit vendor (retired)."),
+          doc("P02", "West region keywords", "West directory: schedule freezer (line A), schedule freezer (line B); response flood (pump A), response flood (pump B); review incident (major), review incident (minor); audit vendor (local), audit vendor (remote)."),
+          doc("P03", "Archive labels", "Archive labels: schedule freezer (2024), schedule freezer (2025); response flood (Jan), response flood (May); review incident (June), review incident (July); audit vendor (2024), audit vendor (2025)."),
+          doc("P04", "Control room crosswalk", "Ticket tags: schedule freezer (open), schedule freezer (closed); response flood (low), response flood (high); review incident (open), review incident (closed); audit vendor (open), audit vendor (closed)."),
+          doc("P05", "Onboarding subject list", "Training subjects: schedule freezer (lab), schedule freezer (field); response flood (intro), response flood (practice); review incident (intro), review incident (practice); audit vendor (intro), audit vendor (practice)."),
+          doc("P06", "Cold storage SOP", "The freezer schedule starts at 04:00. Document temperatures throughout the morning shift and attach logs to the distribution report."),
+          doc("P07", "Flood and incident SOP", "The flood response starts with closing intake valves. An incident review must begin within 48 hours. Record the named duty manager on both forms."),
+          doc("P08", "Supplier checklist", "A vendor audit requires two reviewers. Send findings to procurement with the signed supplier checklist and updated risk register for filing."),
+        ],
+        tests: [
+          test("Freezer schedule?", ["starts at 04:00"]),
+          test("Flood response?", ["closing intake valves"]),
+          test("Incident review?", ["within 48 hours"]),
+          test("Vendor audit?", ["requires two reviewers"]),
+        ],
+      },
+      {
+        title: "Jargon & Multi-Hop Queries", focus: "05 / Query rewriting",
+        brief: "Operators ask in shorthand; the handbook uses formal language. Some tickets need evidence from two different pages.",
+        hint: "Look at the actual retrieval query under each result. A rewrite can expand a term and break up a compound request.",
+        lesson: "Normalize jargon and retrieve distinct sub-questions independently. A single high-scoring chunk is not enough when two policies must be cited.",
+        active: ["rewrite"], start: { index: "Hybrid" },
+        docs: [
+          doc("J01", "Recovery objectives", "Recovery time objective is four hours for the reporting service. Escalate exceptions to continuity operations."),
+          doc("J02", "Backup offline copies", "Recovery point objective is fifteen minutes for the reporting service. Export timestamped snapshots to secondary storage."),
+          doc("J03", "Privacy archive", "Personal information retention is thirty days by default. The legal hold procedure overrides normal deletion schedules."),
+          doc("J04", "Escalation matrix", "On-call notification goes to the reliability lead. Include the affected region and customer impact in the page."),
+          doc("J05", "Shift calendar", "Reporting service handover happens at noon. The daily change stand-up starts ten minutes earlier."),
+          doc("J06", "Outage docket", "Customer impact should be captured in the outage docket. The affected region uses the same reporting template."),
+        ],
+        tests: [
+          test("RTO?", ["is four hours"]),
+          test("What about PII expiry?", ["is thirty days"]),
+          test("RTO and RPO?", ["is four hours", "is fifteen minutes"]),
+          test("Who gets paged and what is the RPO?", ["goes to the reliability lead", "is fifteen minutes"]),
+        ],
+      },
+      {
+        title: "Hallucination Trap", focus: "06 / Abstention",
+        brief: "The handbook has gaps. Returning the nearest passage as an answer can be worse than not answering at all.",
+        hint: "Compare evidence coverage with retrieval confidence. Pick a cutoff that declines unsupported requests without silencing valid evidence.",
+        lesson: "An abstention threshold can reject a weak match while preserving a strong one. It is a decision rule, not a guarantee of truth.",
+        active: ["threshold"], start: { index: "Hybrid" },
+        docs: [
+          doc("A01", "Domestic shipping", "Domestic shipping cutoff is 16:00 local time. Late orders move to the following business day."),
+          doc("A02", "Warranty terms", "Standard warranty lasts twelve months. The warranty excludes normal wear."),
+          doc("A03", "Paper invoices", "The paper invoice fee is two dollars. Electronic receipts are free."),
+          doc("A04", "Holiday schedule", "Saturday pickups are available by appointment. The customer desk is closed on Sunday."),
+          doc("A05", "Local returns", "In-store returns require the receipt. Staff check the serial number before approving a return."),
+        ],
+        tests: [
+          test("Domestic shipping cutoff?", ["is 16:00 local time"]),
+          test("Standard warranty period?", ["lasts twelve months"]),
+          test("International shipping customs surcharge?", []),
+          test("Gold membership cancellation fee?", []),
+        ],
+      },
+      {
+        title: "Multi-Tenant Policy Leak", focus: "07 / Scoped retrieval",
+        brief: "Two customer handbooks share an index. The same error identifier means different things in different tenants and versions.",
+        hint: "Read the requested tenant and version badges. Always scope the candidate pool, even when one hit looks right.",
+        lesson: "Tenant and version belong in the retrieval scope. Exact identifiers and abstention only help after you have enforced that scope.",
+        active: ["index", "filter", "threshold"], start: { index: "Dense", filter: "Post-filter" },
+        docs: [
+          doc("T01", "Aster recovery", "ERR-7737 routes to the east support desk. Thermal protection disables the backup motor.", ASTER),
+          doc("T02", "Nova recovery", "ERR-7737 routes to the west support desk. Thermal protection reduces motor speed.", NOVA),
+          doc("T03", "Legacy Aster recovery", "ERR-7737 ERR-7737 routes to central dispatch. Thermal protection requires a hardware reset.", { tenant: "Aster", version: "v1" }),
+          doc("T04", "Legacy Nova recovery", "ERR-7737 ERR-7737 routes to field repair. Thermal protection reduces network speed.", { tenant: "Nova", version: "v1" }),
+          doc("T05", "Aster billing", "Aster compensates outages with service credits. Submit the outage record to billing.", ASTER),
+          doc("T06", "Nova visitor policy", "Visitor access requires an escort. Register visitors before the scheduled visit.", NOVA),
+          doc("T07", "Aster visitor policy", "Visitor access uses a temporary badge. The badge deposit is twenty dollars.", ASTER),
+        ],
+        tests: [
+          test("ERR-7737?", ["east support desk"], ASTER),
+          test("ERR-7737?", ["west support desk"], NOVA),
+          test("Overheating?", ["disables the backup motor"], ASTER),
+          test("Visitor badge deposit?", [], NOVA),
+        ],
+      },
+      {
+        title: "Production RAG Capstone", focus: "08 / Full pipeline",
+        brief: "Ship an evidence-grounded field-service assistant. It must handle SKUs, split clauses, policy migrations, chained requests and a coverage gap on one configuration.",
+        hint: "Start with scope and exact matches, then inspect the clause boundaries and candidate ranks. Tune abstention after grounding the supported queries.",
+        lesson: "Production retrieval is a pipeline: preserve the evidence at indexing time, search broadly inside scope, refine the final context, and decline weak matches.",
+        active: Object.keys(DEFAULTS), start: { index: "Dense", filter: "Post-filter" }, budget: 36,
+        docs: [
+          doc("R01", "Parts bulletin", "Field kit SKU-6142-Q contains an insulated probe. The spare cable is shipped in a separate box.", CURRENT),
+          doc("R02", "Battery handling", "This field note applies to approved repair desks handling routine inspections. Battery exchange requires a signed release. Keep all packaging dry during transit. Retain the outer carton for inspection.", CURRENT),
+          doc("R03", "Legacy field-kit circular", "SKU-6142-Q inventory SKU-6142-Q: this field kit contained a copper probe. SKU-6142-Q allocation SKU-6142-Q: operators reserved the kit through regional dispatch. SKU-6142-Q rollout SKU-6142-Q: the western region received all pilot stock. SKU-6142-Q handling SKU-6142-Q: calibration was not required on arrival. SKU-6142-Q returns SKU-6142-Q: old probes went to local service desks. SKU-6142-Q replacement SKU-6142-Q: claim approval required a dated equipment photograph. Vendor audit was optional in this version.", { version: "v1" }),
+          doc("R04", "Finance controls", "A vendor audit requires two reviewers. Log the report in the finance register by Friday.", CURRENT),
+          doc("R05", "Continuity objectives", "Recovery point objective is fifteen minutes. Snapshot the catalog during every scheduled upload.", CURRENT),
+          doc("R06", "Incident escalation", "On-call notification goes to the reliability lead. Add the region and first impact timestamp.", CURRENT),
+          doc("R07", "Finance topic index", "Audit vendor (finance), audit vendor (control): quarterly index tags for departmental spending reports. Accounts payable publishes the calendar internally each January. Audit vendor (review), audit vendor (archive): glossary tags for the finance document registry.", CURRENT),
+          doc("R08", "Supplier topic index", "Audit vendor (catalog), audit vendor (ordering): these are the tags used in the supplier directory. New categories are created at the end of the year. Audit vendor (legacy), audit vendor (signed): tags in the separate supplier register.", CURRENT),
+        ],
+        tests: [
+          test("SKU-6142-Q?", ["contains an insulated probe"], CURRENT),
+          test("Battery exchange signed release?", ["Battery exchange requires a signed release"], CURRENT),
+          test("Vendor audit?", ["requires two reviewers"], CURRENT),
+          test("Who gets paged and what is the RPO?", ["goes to the reliability lead", "is fifteen minutes"], CURRENT),
+          test("Vendor drone delivery insurance?", [], CURRENT),
+        ],
+      },
+    ];
+
+    const STOP = new Set("a an and are do does for gets how i in is it of on or should the to what when where which who with".split(" "));
+    const TOKEN = /[a-z0-9]+(?:[-:][a-z0-9]+)*/gi;
+    const ID = /^(?=.*[a-z])(?=.*\d)[a-z0-9-]+$/;
+    const CONCEPTS = {
+      device: "hardware", overheating: "heat", hot: "heat", thermal: "heat",
+      money: "refund", back: "refund", refund: "refund",
+    };
+    const REWRITES = {
+      rto: "recovery time objective", rpo: "recovery point objective",
+      pii: "personal information", expiry: "retention", "gets paged": "on-call notification",
+    };
+
+    function tokenize(value) {
+      return (value.toLowerCase().match(TOKEN) || []).filter(word => !STOP.has(word));
+    }
+
+    function semantic(words) {
+      return words.filter(word => !ID.test(word)).map(word => CONCEPTS[word] || word);
+    }
+
+    const unique = words => [...new Set(words)];
+    const count = (words, term) => words.filter(word => word === term).length;
+
+    function splitCorpus(docs, { size, overlap }) {
+      const step = size - Math.round(size * overlap);
+      return docs.flatMap(document => {
+        const words = document.text.trim().split(/\s+/).filter(Boolean);
+        const chunks = [];
+        for (let start = 0; start < words.length; start += step) {
+          const text = words.slice(start, start + size).join(" ");
+          const terms = tokenize(text);
+          chunks.push({ ...document, id: `${document.id}.${chunks.length + 1}`, text, words: Math.min(size, words.length - start), terms, concepts: semantic(terms) });
+          if (start + size >= words.length) break;
+        }
+        return chunks;
+      });
+    }
+
+    function rewriteQuery(question, enabled) {
+      if (!enabled) return [question];
+      const expanded = question.replace(/\b(?:rto|rpo|pii|expiry|gets paged)\b/gi, match => REWRITES[match.toLowerCase()]);
+      return expanded.split(/\s+(?:and|then)\s+/i).filter(part => tokenize(part).length);
+    }
+
+    function scoreDense(query, chunk) {
+      const left = unique(semantic(query));
+      const right = unique(chunk.concepts);
+      return left.filter(term => right.includes(term)).length / (Math.sqrt(left.length * right.length) || 1);
+    }
+
+    function rankFacet(chunks, query, index) {
+      const keywords = unique(query);
+      const average = chunks.reduce((sum, chunk) => sum + chunk.terms.length, 0) / (chunks.length || 1) || 1;
+      const idf = new Map(keywords.map(term => {
+        const df = chunks.filter(chunk => chunk.terms.includes(term)).length;
+        return [term, Math.log(1 + (chunks.length - df + 0.5) / (df + 0.5))];
+      }));
+      const lexical = chunk => keywords.reduce((sum, term) => {
+        const tf = count(chunk.terms, term);
+        return sum + idf.get(term) * (tf * 2.2) / (tf + 1.2 * (0.25 + 0.75 * chunk.terms.length / average));
+      }, 0);
+      const scorers = index === "Hybrid" ? [lexical, chunk => scoreDense(query, chunk)]
+        : [index === "Dense" ? chunk => scoreDense(query, chunk) : lexical];
+      const scores = new Map();
+      scorers.forEach(score => {
+        chunks.map(chunk => ({ chunk, score: score(chunk) }))
+          .filter(hit => hit.score > 0)
+          .sort((a, b) => b.score - a.score)
+          .forEach(({ chunk, score }, rank) => {
+            scores.set(chunk.id, (scores.get(chunk.id) || 0) + (index === "Hybrid" ? 1 / (60 + rank + 1) : score));
+          });
+      });
+      return [...scores].sort((a, b) => b[1] - a[1]);
+    }
+
+    function scoped(chunk, scope) {
+      return Object.entries(scope).every(([key, value]) => chunk.meta[key] === value);
+    }
+
+    function matchTerms(terms, chunk, index) {
+      const lexical = index !== "Dense" && chunk.terms;
+      const dense = index !== "BM25" && chunk.concepts;
+      return unique(terms).filter(term => (lexical && lexical.includes(term)) ||
+        (dense && !ID.test(term) && dense.includes(CONCEPTS[term] || term)));
+    }
+
+    function pairScore(terms, chunk) {
+      const coverage = matchTerms(terms, chunk, "Hybrid").length / (unique(terms).length || 1);
+      const pairs = terms.slice(1).filter((term, i) =>
+        chunk.terms.some((word, j) => word === terms[i] && chunk.terms[j + 1] === term)
+      ).length;
+      return coverage + pairs / (terms.length || 1);
+    }
+
+    function evaluate(query, chunks, settings, budget) {
+      const { scope, evidence } = query;
+      const rewritten = rewriteQuery(query.question, settings.rewrite);
+      const facets = rewritten.map(tokenize);
+      const pool = settings.filter === "Pre-filter" ? chunks.filter(chunk => scoped(chunk, scope)) : chunks;
+      const ranks = facets.map(terms => rankFacet(pool, terms, settings.index));
+      const byId = new Map(pool.map(chunk => [chunk.id, chunk]));
+      const merged = new Map();
+      ranks.forEach((rank, facet) => rank.forEach(([id, score], i) => {
+        const weight = ranks.length === 1 ? score : 1 / (60 + i + 1);
+        const hit = merged.get(id) || { chunk: byId.get(id), score: 0, facet, best: 0 };
+        hit.score += weight;
+        if (weight > hit.best) {
+          hit.best = weight;
+          hit.facet = facet;
+        }
+        merged.set(id, hit);
+      }));
+      const ranked = [...merged.values()].sort((a, b) => b.score - a.score);
+      const shortlist = ranked.slice(0, settings.k).map((hit, i) => ({ ...hit, rank: i + 1 }));
+      const eligible = settings.filter === "Post-filter" ? shortlist.filter(hit => scoped(hit.chunk, scope)) : shortlist;
+      const hits = settings.rerank ? eligible.map(hit => ({
+        ...hit, rerank: Math.max(...facets.map(terms => pairScore(terms, hit.chunk))),
+      })).sort((a, b) => b.rerank - a.rerank).slice(0, 3) : eligible;
+      const confidence = facets.length ? facets.reduce((sum, terms) => sum + Math.max(0, ...hits.map(({ chunk }) =>
+        matchTerms(terms, chunk, settings.rerank ? "Hybrid" : settings.index).length / (unique(terms).length || 1)
+      )), 0) / facets.length : 0;
+      const abstained = settings.threshold > 0 && confidence < settings.threshold;
+      const citations = evidence.map(anchor => hits.find(({ chunk }) => scoped(chunk, scope) &&
+        chunk.text.toLowerCase().includes(anchor.toLowerCase()))?.chunk.id);
+      const grounded = evidence.length > 0 && citations.every(Boolean);
+      const words = hits.reduce((sum, hit) => sum + hit.chunk.words, 0);
+      let reason = "";
+      if (hits.some(({ chunk }) => !scoped(chunk, scope))) reason = "Out-of-scope chunk reached final context.";
+      else if (abstained && evidence.length) reason = hits.length ? "False abstention: a valid answer exists." : "No candidates survived; a valid answer exists.";
+      else if (!abstained && !evidence.length) reason = "Unsupported answer: this corpus has no valid citation.";
+      else if (!abstained && !grounded) reason = hits.length ? "Missing complete, in-scope evidence." : "No chunks reached final context.";
+      else if (!abstained && words > budget) reason = `Context budget exceeded (${words}/${budget} words).`;
+      return {
+        hits, eligible: eligible.length, shortlisted: shortlist.length, pool: pool.length, rewritten, facets, confidence, words,
+        grounding: evidence.length ? citations.filter(Boolean).length / evidence.length : 0,
+        citations: abstained ? [] : unique(citations.filter(Boolean)),
+        status: abstained ? "Abstained" : grounded ? "Grounded" : "Hallucinated",
+        pass: !reason, reason,
+      };
+    }
+
+    const CONTROLS = [
+      ["size", "Chunk size", [[12, "Small · 12 words"], [22, "Medium · 22 words"], [48, "Large · 48 words"]]],
+      ["overlap", "Overlap", [[0, "None"], [0.25, "25%"]]],
+      ["index", "Index type", [["Dense", "Dense"], ["BM25", "BM25"], ["Hybrid", "Hybrid / RRF"]]],
+      ["filter", "Metadata filter", [["None", "None"], ["Post-filter", "Post-filter"], ["Pre-filter", "Pre-filter"]]],
+      ["rewrite", "Query rewriter", [[false, "Off"], [true, "Expand + split"]]],
+      ["k", "Candidate depth", [2, 3, 5, 10, 20].map(k => [k, `Top ${k}`])],
+      ["rerank", "Reranker", [[false, "Off"], [true, "Cross-encoder (sim.) → 3"]]],
+      ["threshold", "Abstention threshold", [[0, "Off"], [0.25, "0.25"], [0.45, "0.45"], [0.60, "0.60"], [0.85, "0.85"]]],
+    ];
+
+    const MANUAL = [
+      ["Chunk size & overlap", "Small windows reduce noise but can separate a rule from its subject. Overlap repeats boundary words in the next window. Larger windows preserve nearby text at the cost of context space."],
+      ["Dense, BM25 & Hybrid", "Dense uses cosine similarity over a small concept vocabulary. It can match paraphrases but this simulated encoder drops exact mixed letter/number identifiers. BM25 rewards lexical matches and term rarity. Hybrid adds reciprocal ranks from both result lists (RRF)."],
+      ["Metadata filters", "Compare each request's scope to the chunk's tenant and version. Pre-filter restricts the search pool before ranking; post-filter drops ineligible hits after top-K and never refills the list. In production, tenant authorization must be enforced separately."],
+      ["Query rewriting", "Expand terms using a small glossary and split compound requests into independent searches. Fuse the ranked lists and look for all the required citations, not just the first answer."],
+      ["Candidate depth & reranking", "Top-K limits the first-stage shortlist. The simulated cross-encoder scores pairs using coverage and ordered adjacent terms, then sends at most three passages to the final context. Increasing K raises the chance of finding evidence, but sending every hit downstream costs context."],
+      ["Abstention & grounding", "Confidence averages the best term coverage per query part. A cutoff above that confidence yields “Not enough grounded evidence.” Grounding is a separate score: the fraction of expected evidence spans contained in the retrieved passages. Only in-scope spans count."],
+      ["The grader", "A query passes only if it has all the expected citations or correctly abstains, stays within its answer context budget, and admits no out-of-scope passages. The bench audits evidence; it does not generate answers or call an LLM."],
+    ];
+
+    const percent = value => `${Math.round(value * 100)}%`;
+    const initial = level => ({ ...DEFAULTS, ...level.start });
+    const padded = number => String(number).padStart(2, "0");
+
+    function Metadata({ scope }) {
+      return Object.entries(scope).map(([key, value]) => <span className="badge" key={key}>{key} · {value}</span>);
+    }
+
+    function Highlight({ text, terms, index }) {
+      let cursor = 0;
+      const parts = [];
+      for (const match of text.matchAll(TOKEN)) {
+        const word = match[0].toLowerCase();
+        const lexical = index !== "Dense" && terms.includes(word);
+        const concept = CONCEPTS[word] || word;
+        if (!lexical && (index === "BM25" || ID.test(word) || !semantic(terms).includes(concept))) continue;
+        parts.push(text.slice(cursor, match.index), <mark key={match.index}>{match[0]}</mark>);
+        cursor = match.index + match[0].length;
+      }
+      return <>{parts}{text.slice(cursor)}</>;
+    }
+
+    function QueryResult({ query, result, number, settings, budget }) {
+      return <article className={`query ${result.pass ? "pass" : ""}`}>
+        <div className="query-head">
+          <span className="seq">Q{padded(number)}</span>
+          <h3>{query.question}</h3>
+          <strong className="badge verdict">{result.pass ? "PASS" : "FAIL"}</strong>
+        </div>
+        <div className="metrics">
+          <Metadata scope={query.scope} />
+          <strong>{result.status}</strong>
+          <span>Grounding <strong>{percent(result.grounding)}</strong></span>
+          <span>Confidence <strong>{percent(result.confidence)}</strong></span>
+        </div>
+        {result.reason && <p className="diagnostic">{result.reason}</p>}
+        {result.status === "Abstained" && <p className="trace-info trace">Not enough grounded evidence.</p>}
+        <details className="trace" open={number === 1 || undefined}>
+          <summary>Retrieval trace · {result.hits.length} final · {result.words}/{budget} words</summary>
+          <p className="trace-info">Search: {result.rewritten.map(phrase => `“${phrase}”`).join(" + ") || "No searchable terms"}</p>
+          <p className="trace-info">Pool {result.pool} → Shortlist {result.shortlisted} → In pipeline {result.eligible} → Final {result.hits.length}</p>
+          {result.citations.length > 0 && <p>Citations: {result.citations.join(", ")}</p>}
+          {!result.hits.length && <p>No passages reached final context.</p>}
+          {result.hits.map(({ chunk, score, rank, rerank }, index) => <div className="hit" key={chunk.id}>
+            <header>
+              <strong>#{index + 1} · {chunk.id} / {chunk.title}</strong>
+              <span className="badge">candidate #{rank} · rank score {score.toFixed(3)}</span>
+              {rerank !== undefined && <span className="badge">pair score {rerank.toFixed(2)}</span>}
+              <Metadata scope={chunk.meta} />
+            </header>
+            <p><Highlight text={chunk.text} terms={result.facets.flat()} index={settings.index} /></p>
+          </div>)}
+        </details>
+      </article>;
+    }
+
+    function Corpus({ docs, chunks }) {
+      return <details className="panel inspector">
+        <summary>Corpus Inspector · {docs.length} docs / {chunks.length} chunks</summary>
+        {docs.map(document => <details className="doc" key={document.id}>
+          <summary>{document.id} / {document.title}</summary>
+          <p className="badges"><Metadata scope={document.meta} /></p>
+          <p className="raw">{document.text}</p>
+          {chunks.filter(chunk => chunk.id.startsWith(`${document.id}.`)).map(chunk =>
+            <p className="chunk-line" key={chunk.id}><b>{chunk.id}</b> · {chunk.text}</p>
+          )}
+        </details>)}
+      </details>;
+    }
+
+    function App() {
+      const [current, setCurrent] = useState(0);
+      const [configs, setConfigs] = useState(() => levels.map(initial));
+      const [shipped, setShipped] = useState([]);
+      const [complete, setComplete] = useState(false);
+      const [manual, setManual] = useState(false);
+      const dialog = useRef(null);
+      const heading = useRef(null);
+      const level = levels[current];
+      const settings = configs[current];
+      const budget = level.budget || 110;
+      const chunks = useMemo(() => splitCorpus(level.docs, settings), [level, settings.size, settings.overlap]);
+      const results = useMemo(() => level.tests.map(query => evaluate(query, chunks, settings, budget)), [level, chunks, settings, budget]);
+      const passed = results.filter(result => result.pass).length;
+      const ready = passed === results.length;
+      const alreadyShipped = shipped.includes(current);
+
+      useEffect(() => {
+        if (manual) dialog.current.showModal();
+        else if (dialog.current.open) dialog.current.close();
+      }, [manual]);
+
+      function goTo(index) {
+        setCurrent(index);
+        setComplete(false);
+        requestAnimationFrame(() => heading.current?.focus());
+      }
+
+      function ship() {
+        const next = shipped.includes(current) ? shipped : [...shipped, current];
+        setShipped(next);
+        if (next.length === levels.length) {
+          setComplete(true);
+          requestAnimationFrame(() => heading.current?.focus());
+        }
+      }
+
+      function update(next) {
+        setConfigs(previous => previous.map((config, index) => index === current ? next : config));
+      }
+
+      return <main>
+        <header className="mast">
+          <div className="brand"><span className="lamp" aria-hidden="true"></span><div><strong>retrieval-bench</strong><span className="eyebrow">Live Retrieval Pipeline Lab</span></div></div>
+          <div className="hud">
+            <span className="hud-count">{padded(shipped.length)} / 08 shipped</span>
+            <button type="button" onClick={() => setManual(true)}>Field Manual</button>
+            <a className="link" href="../../">← Arcade</a>
+          </div>
+        </header>
+        {complete ? <section className="panel complete">
+          <p className="eyebrow">Lab complete / 08 pipelines shipped</p>
+          <h1 tabIndex="-1" ref={heading}>Cleared for production.</h1>
+          <p className="brief">You kept exact identifiers, recovered split evidence, scoped the candidate pool, and learned when the right answer is no answer.</p>
+          <p className="takeaway"><strong>Last checkpoint / </strong>{level.lesson}</p>
+          <button type="button" className="primary" onClick={() => goTo(current)}>Review pipeline</button>
+          <a className="link" href="../../">Return to arcade</a>
+        </section> : <>
+          <section className="hero">
+            <p className="eyebrow">{level.focus} · Challenge {padded(current + 1)} / 08</p>
+            <h1 tabIndex="-1" ref={heading}>{level.title}</h1>
+            <p className="brief">{level.brief}</p>
+          </section>
+          <nav className="stages" aria-label="Challenges">
+            {levels.map(({ title }, index) => <button key={title} type="button"
+              aria-label={`Level ${index + 1}: ${title}${shipped.includes(index) ? ", shipped" : ""}`}
+              aria-current={index === current ? "step" : undefined} onClick={() => goTo(index)}>
+              {padded(index + 1)} <span aria-hidden="true" className={shipped.includes(index) ? "done" : ""}>{shipped.includes(index) ? "✓" : "·"}</span>
+            </button>)}
+          </nav>
+          <div className="layout" key={current}>
+            <div>
+              <aside className="tip"><strong>Operator note:</strong> {level.hint}</aside>
+              <section className="panel">
+                <header className="panel-head"><h2>Pipeline controls</h2><button type="button" onClick={() => update(initial(level))}>Reset dials</button></header>
+                <div className="controls">
+                  {CONTROLS.map(([key, label, options]) => <label className="control" key={key}>
+                    <span>{label}{!level.active.includes(key) && <span className="fixed"> · fixed</span>}</span>
+                    <select value={String(settings[key])} disabled={!level.active.includes(key)}
+                      onChange={event => update({ ...settings, [key]: options[event.target.selectedIndex][0] })}>
+                      {options.map(([value, name]) => <option key={String(value)} value={String(value)}>{name}</option>)}
+                    </select>
+                  </label>)}
+                </div>
+              </section>
+              <Corpus docs={level.docs} chunks={chunks} />
+            </div>
+            <section className="panel">
+              <header className="panel-head"><h2>Live query eval</h2><span className="live" aria-live="polite">{passed}/{results.length} passing</span></header>
+              <progress aria-label="Passing queries" value={passed} max={results.length} />
+              {results.map((result, index) => <QueryResult key={index} query={level.tests[index]} result={result} number={index + 1} settings={settings} budget={budget} />)}
+              {alreadyShipped && <p className="takeaway"><strong>Shipped / </strong>{level.lesson}</p>}
+              <div className="actions">
+                <span>{alreadyShipped ? "Checkpoint captured." : ready ? "All checks green. Ready to ship." : "Pass every query to unlock shipping."}</span>
+                {alreadyShipped && current < levels.length - 1
+                  ? <button className="primary" type="button" onClick={() => goTo(current + 1)}>Next level →</button>
+                  : <button className="primary" type="button" disabled={!ready || alreadyShipped} onClick={ship}>{alreadyShipped ? "Pipeline shipped" : "Ship pipeline →"}</button>}
+              </div>
+            </section>
+          </div>
+        </>}
+        <footer className="eyebrow"><span>Agentic Games / Retrieval engineering</span><span>Local simulation · no model calls</span></footer>
+        <dialog ref={dialog} aria-labelledby="manual-title" onClose={() => setManual(false)}>
+          <header className="panel-head"><h2 id="manual-title">Field Manual</h2><button type="button" onClick={() => setManual(false)}>Close</button></header>
+          <p className="brief">Change a dial, then read the query trace to see what made it into context and why.</p>
+          <dl>{MANUAL.map(([title, text]) => <React.Fragment key={title}><dt>{title}</dt><dd>{text}</dd></React.Fragment>)}</dl>
+        </dialog>
+      </main>;
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
