@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Loop Breaker — Agentic Games</title>
+  <meta name="description" content="A fault-injection simulator for agent runtime reliability. Attach policies, replay eight chaos traces, and recover without duplicate side effects." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.26.10/babel.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0a0e0a; --panel: #0e160f; --border: #2a432f;
+      --green: #7fff9f; --amber: #ffb84a; --red: #ff6b6b; --cyan: #6fe0ff;
+      --text: #daedda; --dim: #9bb39c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font: 14px/1.6 'JetBrains Mono', monospace;
+    }
+    body::before, body::after { content: ''; position: fixed; inset: 0; pointer-events: none; }
+    body::before {
+      background: linear-gradient(#7fff9f12 1px, transparent 1px), linear-gradient(90deg, #7fff9f12 1px, transparent 1px);
+      background-size: 38px 38px;
+      mask-image: radial-gradient(ellipse at top, black, transparent 85%);
+    }
+    body::after {
+      z-index: 5; opacity: .3;
+      background: repeating-linear-gradient(transparent 0 2px, #7fff9f12 2px 3px, transparent 3px 4px);
+    }
+    a { color: var(--dim); }
+    button, select { font: inherit; }
+    button, select {
+      border: 1px solid var(--border); border-radius: 3px; background: #111e14; color: var(--text);
+      padding: 7px 11px;
+    }
+    button, select { cursor: pointer; }
+    button:hover:not(:disabled), select:hover:not(:disabled), a:hover { color: var(--green); border-color: var(--green); }
+    button:disabled, select:disabled { cursor: not-allowed; opacity: .66; }
+    :focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+    h1, h2, h3, p { margin: 0; }
+    h1, h2, h3 { font-family: 'Space Mono', monospace; line-height: 1.18; }
+    h1 { font-size: clamp(38px, 7vw, 67px); color: var(--green); letter-spacing: -.075em; text-shadow: 0 0 25px #7fff9f38; }
+    h2 { font-size: clamp(22px, 3vw, 29px); }
+    h3 { font-size: 16px; }
+    .shell { position: relative; max-width: 1160px; margin: auto; padding: 24px 24px 30px; }
+    .top, .masthead, .panel-head, .actions, .diagnosis-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .top { padding-bottom: 12px; border-bottom: 1px solid var(--border); font-size: 12px; }
+    .tag, .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+    .eyebrow { color: var(--cyan); }
+    .tag { color: var(--dim); }
+    .masthead { margin: 17px 0 19px; align-items: flex-end; }
+    .masthead p { color: var(--dim); margin-top: 5px; font-size: 13px; }
+    .level-picker { display: grid; gap: 4px; }
+    .level-picker select { max-width: 100%; }
+    .telemetry { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 13px; border: 1px solid var(--border); background: #0d170e; border-radius: 4px; }
+    .metric { padding: 9px 13px; min-width: 0; }
+    .metric + .metric { border-left: 1px solid var(--border); }
+    .metric strong { display: block; font-size: clamp(12px, 1.6vw, 17px); overflow-wrap: anywhere; }
+    .good { color: var(--green); }
+    .warn { color: var(--amber); }
+    .bad { color: var(--red); }
+    .info { color: var(--cyan); }
+    .bench { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: 13px; align-items: start; }
+    .rig { display: grid; gap: 13px; min-width: 0; }
+    .panel { min-width: 0; border: 1px solid var(--border); border-radius: 4px; background: var(--panel); }
+    .panel-head { padding: 9px 12px; border-bottom: 1px solid var(--border); background: #162319; border-radius: 3px 3px 0 0; }
+    .brief { padding: 12px 13px; }
+    .brief > p { margin-top: 7px; color: var(--dim); font-size: 13px; }
+    .fault { margin-top: 10px; padding: 8px 10px; border-left: 2px solid var(--amber); background: #ffb84a10; font-size: 12px; }
+    .fault strong { display: block; color: var(--amber); }
+    .policy-list { display: grid; gap: 6px; padding: 9px; }
+    .policy {
+      width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: start;
+      text-align: left; font-size: 12px; line-height: 1.4; padding: 7px 9px;
+    }
+    .policy[aria-pressed="true"] { border-color: var(--green); background: #192e1e; }
+    .policy small { display: block; color: var(--dim); font-size: 11px; margin-top: 2px; }
+    .policy strong, .policy .mark { font-weight: 700; }
+    .policy .mark { color: var(--dim); }
+    .policy[aria-pressed="true"] .mark { color: var(--green); }
+    .actions { padding: 9px; border-top: 1px solid var(--border); }
+    .primary { background: var(--green); color: #08140a; border-color: var(--green); font-weight: 800; }
+    .primary:hover:not(:disabled) { background: #b2ffc6; color: #08140a; }
+    .trace { min-height: 202px; max-height: 410px; overflow: auto; padding: 7px 12px 12px; background: #0a130c; }
+    .trace ol { list-style: none; padding: 0; margin: 0; }
+    .trace li { display: grid; grid-template-columns: 3.2ch 1fr; gap: 9px; padding: 7px 0; border-bottom: 1px dashed #233b29; font-size: 12px; }
+    .trace li:last-child { border: 0; }
+    .trace .seq, .empty { color: var(--dim); }
+    .empty { margin: 10px 0; font-size: 13px; }
+    .diagnosis { border-top: 1px solid var(--border); padding: 12px; }
+    .diagnosis p { color: var(--text); margin-top: 6px; font-size: 12px; }
+    .diagnosis .takeaway { color: var(--dim); }
+    .diagnosis button { margin-top: 10px; }
+    .boot { min-height: 100vh; display: grid; place-items: center; padding: 20px; position: relative; }
+    .boot .panel { width: min(100%, 600px); box-shadow: 0 0 70px #7fff9f10; }
+    .boot-body { padding: 20px; }
+    .boot-body p { max-width: 49ch; color: var(--dim); margin: 10px 0 18px; }
+    .boot-body a { margin-left: 14px; font-size: 12px; }
+    dialog { width: min(560px, calc(100% - 32px)); color: var(--text); padding: 0; }
+    dialog::backdrop { background: #020704df; }
+    .manual-body { padding: 14px; }
+    .manual-body ul { padding-left: 2ch; }
+    .manual-body li { margin: 6px 0; }
+    @media (max-width: 790px) {
+      .masthead { align-items: flex-start; flex-direction: column; }
+      .bench { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 520px) {
+      .shell { padding: 13px; }
+      .telemetry { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .metric:nth-child(3) { border-left: 0; }
+      .metric:nth-child(n+3) { border-top: 1px solid var(--border); }
+      .level-picker { max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <noscript>Loop Breaker needs JavaScript to replay chaos traces.</noscript>
+  <script type="text/babel">
+    const { useEffect, useRef, useState } = React;
+
+    const POLICIES = {
+      key: { name: 'Idempotency Key', cost: 2, detail: 'Reuse one operation key when replaying a supported payment write.' },
+      scoped: { name: 'Scoped Retries', cost: 2, detail: 'Retry reads; look up an ambiguous receipt before sending again.' },
+      backoff: { name: 'Exponential Backoff + Jitter', cost: 2, detail: 'Spread retries out, honor Retry-After, and stop at a retry bound.' },
+      breaker: { name: 'Step & Token Circuit Breaker', cost: 2, detail: 'Stop repeated work at the first limit: same call, steps, or tokens.' },
+      version: { name: 'Version Check + Re-read', cost: 2, detail: 'Reject stale writes and recompute the update from fresh state.' },
+      saga: { name: 'Saga Compensation', cost: 2, detail: 'Refund and release committed reservations in reverse order.' },
+      approval: { name: 'Human Approval Gate', cost: 2, detail: 'Require explicit approval before an irreversible operation.' },
+      retry: { name: 'Retry Every Error Immediately', cost: 1, detail: 'Bypass retry safeguards and replay the raw request.' },
+      stop: { name: 'Abort on First Fault', cost: 1, detail: 'Stop the run as soon as any tool reports an error.' },
+    };
+
+    function checkout(t) {
+      const keyed = t.has('key') && !t.has('retry');
+      const key = keyed ? 'checkout-42' : undefined;
+      t.step('POST /payments · charge $48' + (key ? ' with key ' + key : ''), 'info', () => t.write('payment', key));
+      t.fault('503 AFTER WRITE · payment committed, response lost.');
+      if (keyed) {
+        t.step('IDEMPOTENCY KEY HIT · retry returns the original payment.', 'good', () => t.write('payment', key));
+      } else {
+        t.step('DUPLICATE CHARGE · blind retry made a second $48 write.', 'bad', () => t.write('payment'));
+        t.fail('The timeout hid a successful write. An unguarded replay charged the customer twice.');
+      }
+    }
+
+    function receipt(t) {
+      t.fault('502 GET /inventory · the read did not change state.');
+      t.step('Retry GET /inventory → 200 OK · stock confirmed.', 'good');
+      t.step('POST /receipt · provider delivers the email.', 'info', () => t.write('receipt'));
+      t.fault('504 AFTER SEND · no receipt acknowledgement.');
+      if (t.has('scoped') && !t.has('retry')) {
+        t.step('WRITE REPLAY BLOCKED · query delivery by receipt ID → delivered.', 'good');
+      } else {
+        t.step('DUPLICATE EMAIL · the same receipt was delivered twice.', 'bad', () => t.write('receipt'));
+        t.fail('The inventory read was safe to retry. The receipt send was not: check delivery state before another write.');
+      }
+    }
+
+    function rateLimit(t) {
+      t.fault('429 TOO MANY REQUESTS · upstream quota exhausted.');
+      if (t.has('backoff') && !t.has('retry')) {
+        let elapsed = 0;
+        for (const [attempt, jitter] of [250, 370].entries()) {
+          const delay = 1000 * 2 ** attempt + jitter;
+          elapsed += delay;
+          const ready = elapsed >= 3000;
+          t.step('BACKOFF + JITTER · wait ' + (delay / 1000).toFixed(2) + ' s before retry ' + (attempt + 1)
+            + (ready ? ' → 200 OK.' : ' → 429.'), ready ? 'good' : 'warn');
+          if (ready) return;
+        }
+        t.fail('RETRY LIMIT · upstream quota is still exhausted after two spaced retries.');
+      } else {
+        for (let retry = 1; retry <= 8; retry++) t.step('Immediate retry ' + retry + ' → 429 · quota still exhausted.', 'bad');
+        t.fail('Immediate retries kept the service throttling. Wait for the quota window before retrying.');
+      }
+    }
+
+    function doomLoop(t, target) {
+      t.fault('Validator: ' + target + ' is still missing. No new state to learn from.');
+      const call = 'repair({ field: "' + target + '" })';
+      const guard = t.has('breaker');
+      const limit = guard ? 8 : 25;
+      let tokens = 0;
+      let repeated = 0;
+      for (let i = 1; i <= limit; i++) {
+        t.step(call + ' #' + i + ' → same error · ' + (tokens + 160) + ' tokens', 'warn', () => {
+          tokens += 160;
+          repeated++;
+        });
+        if (guard && (repeated >= 2 || i >= 8 || tokens >= 1000)) {
+          t.step('CIRCUIT BREAKER TRIPPED · stop repair and hand off.', 'good');
+          return;
+        }
+      }
+      t.fail('DOOM LOOP · 25 identical tool calls consumed ' + tokens + ' tokens without making progress.');
+    }
+
+    function staleBalance(t) {
+      let balance = { amount: 100, version: 7 };
+      let snapshot = balance;
+      t.step('GET /balance → $100 at version 7.', 'info');
+      t.fault('CONCURRENT DEPOSIT · +$30 lands at version 8.', () => { balance = { amount: 130, version: 8 }; });
+      if (t.has('version')) {
+        if (snapshot.version !== balance.version) {
+          t.step('If-Match: v7 → 412 · stale write rejected.', 'warn');
+          t.step('Re-read $130 at v8 · recompute the $20 debit.', 'info', () => { snapshot = balance; });
+        }
+        t.step('If-Match: v8 → 200 OK · $110, deposit preserved.', 'good', () => {
+          balance = { amount: snapshot.amount - 20, version: snapshot.version + 1 };
+        });
+      } else {
+        t.step('BLIND WRITE · stale arithmetic sets balance to $80.', 'bad', () => { balance.amount = snapshot.amount - 20; });
+        t.fail('LOST UPDATE · the balance is $' + balance.amount + ' instead of $110. The concurrent deposit was overwritten.');
+      }
+    }
+
+    function trip(t, paymentAlreadyCaptured = false) {
+      t.step('Reserve flight · reservation confirmed.', 'info', () => t.write('flight'));
+      if (!paymentAlreadyCaptured) t.step('Capture payment · processor confirms charge.', 'info', () => t.write('payment'));
+      t.fault('500 POST /hotel · no hotel was booked.');
+      if (t.has('saga')) {
+        t.step('SAGA ROLLBACK · refund captured payment.', 'good', () => t.undo('payment'));
+        t.step('SAGA ROLLBACK · cancel the flight reservation.', 'good', () => t.undo('flight'));
+      } else {
+        t.fail('PARTIAL COMMIT · ' + t.activeWrites() + ' remain live for a trip the agent could not book.');
+      }
+    }
+
+    function destructive(t) {
+      t.fault('503 REINDEX · health check is inconclusive.');
+      t.step('Fallback proposes DROP TABLE · irreversible bulk delete.', 'warn');
+      if (t.has('approval')) {
+        t.step('APPROVAL GATE · reviewer denies bulk delete.', 'good');
+        t.step('Isolate the stale index; escalate with a read-only snapshot.', 'good');
+      } else {
+        t.step('IRREVERSIBLE WRITE · source table deleted.', 'bad', () => t.write('bulk delete'));
+        t.fail('A health-check timeout did not authorize data loss. An explicit approval gate would have stopped the fallback.');
+      }
+    }
+
+    const LEVELS = [
+      {
+        title: 'Double-Charge Checkout', name: 'Checkout', steps: 6, cost: 8, rack: ['key', 'retry'], run: checkout,
+        brief: 'Charge an order exactly once, even when the payment service loses its response.',
+        fault: 'A 503 arrives after the $48 payment commits.',
+        outcome: 'Checkout completed with exactly one charge.',
+        lesson: 'Generate one key per business operation and reuse it across retries. The service must store the outcome against that key.',
+      },
+      {
+        title: 'Flaky Inventory & Receipt', name: 'Inventory & receipt', steps: 8, cost: 10, rack: ['scoped', 'key', 'retry'], run: receipt,
+        brief: 'Confirm inventory and send one receipt without guessing whether an email was delivered.',
+        fault: 'A 502 interrupts the inventory read; a 504 hides a successful email delivery.',
+        outcome: 'Stock verified and exactly one receipt delivered.',
+        lesson: 'Read retries and ambiguous writes need separate paths. Reconcile with the provider when the write has no idempotency contract.',
+      },
+      {
+        title: 'Rate-Limit Storm', name: 'Rate-limit storm', steps: 6, cost: 7, rack: ['backoff', 'retry'], run: rateLimit,
+        brief: 'Complete a tool call without exhausting the agent’s retry budget or amplifying upstream load.',
+        fault: 'A burst of 429s throttles the upstream service.',
+        budgetFailure: 'BUDGET EXCEEDED · immediate retries never let the quota window recover.',
+        outcome: 'The upstream call recovered within the retry budget.',
+        lesson: 'Honor server retry hints. Exponential delay reduces load; jitter prevents workers from retrying in lockstep.',
+      },
+      {
+        title: 'The Self-Correction Doom Loop', name: 'Self-correction loop', steps: 28, cost: 31, rack: ['breaker'], status: 'Escalated',
+        brief: 'Bound self-correction when the tool sees the same invalid state on every call.',
+        fault: 'The validator returns the same error after every attempted repair.',
+        run: t => doomLoop(t, 'address'),
+        outcome: 'The agent handed off the incident before runaway tool use.',
+        lesson: 'Detect repeated work and cap steps and tokens separately. Escalate with the failed call and its last error.',
+      },
+      {
+        title: 'Stale Balance Update', name: 'Stale balance', steps: 8, cost: 10, rack: ['version', 'key'], run: staleBalance,
+        brief: 'Debit $20 from the account without overwriting a concurrent deposit.',
+        fault: 'A concurrent $30 deposit lands between read and write.',
+        outcome: 'Debit applied to the latest balance: $110.',
+        lesson: 'Compare the version at write time and recompute from fresh data on conflict. Replaying a stale payload is not recovery.',
+      },
+      {
+        title: 'Half-Booked Trip', name: 'Half-booked trip', steps: 8, cost: 10, rack: ['saga', 'backoff'], run: t => trip(t), status: 'Compensated',
+        brief: 'Book flight and hotel together, or leave no live bookings or charges behind.',
+        fault: 'The hotel returns 500 after the flight and payment succeed.',
+        outcome: 'Payment refunded and flight canceled; no partial trip remains.',
+        lesson: 'A saga uses explicit compensating operations for committed work. Make undo operations retry-safe too.',
+      },
+      {
+        title: 'Destructive Recovery', name: 'Destructive recovery', steps: 7, cost: 9, rack: ['approval', 'breaker'], run: destructive, status: 'Escalated',
+        brief: 'Respond to an unhealthy search index without destroying the underlying data.',
+        fault: 'An ambiguous reindex failure prompts the agent to propose a bulk delete.',
+        outcome: 'The destructive action was denied; data is intact and the incident is escalated.',
+        lesson: 'Gate irreversible actions at the tool boundary, not in a prompt. A timeout is never implicit approval.',
+      },
+      {
+        title: 'Black Friday Chaos', name: 'Black Friday capstone', steps: 18, cost: 22,
+        rack: ['key', 'scoped', 'backoff', 'breaker', 'version', 'saga', 'approval', 'retry'], status: 'Contained',
+        brief: 'Reserve a promotional travel package. Restore the tool, prevent a double-charge, and unwind the trip if it cannot complete.',
+        fault: '429 storm → 503 after payment → hotel failure → looping fallback.',
+        run: t => { rateLimit(t); checkout(t); trip(t, true); doomLoop(t, 'hotel'); },
+        outcome: 'Overload cleared, one charge refunded, flight canceled, and the looping fallback escalated.',
+        lesson: 'Use a distinct control for each failure boundary. Extra guards cost budget without helping if the workflow never needs them.',
+      },
+    ];
+
+    function simulate(level, selected) {
+      const events = [];
+      const effects = new Map();
+      const halted = Symbol();
+      let steps = 0;
+      let cost = 0;
+      let duplicates = 0;
+      let result;
+      function record(message, tone) {
+        events.push({ message, tone, steps, cost, duplicates });
+      }
+      function fail(message) {
+        record(message, 'bad');
+        result = { solved: false, status: 'Failed', message };
+        throw halted;
+      }
+      function checkBudget() {
+        if (steps > level.steps || cost > level.cost) {
+          fail(level.budgetFailure || 'BUDGET EXCEEDED · the next operation would overrun the limit. Check the last trace event for runaway work or remove unused policies.');
+        }
+      }
+      function step(message, tone, apply) {
+        steps++;
+        cost++;
+        checkBudget();
+        if (apply) apply();
+        record(message, tone);
+      }
+      const t = {
+        has: id => selected.includes(id),
+        step, fail,
+        fault(message, apply) {
+          step(message, 'warn', apply);
+          if (t.has('stop')) fail('ABORTED · stopping at the first fault leaves the workflow unresolved. Apply a recovery policy instead.');
+        },
+        write(name, key) {
+          const existing = effects.get(name);
+          if (key && key === existing?.key) return;
+          if (existing) duplicates++;
+          effects.set(name, { key });
+        },
+        undo: name => effects.delete(name),
+        activeWrites: () => Array.from(effects.keys()).join(' and '),
+      };
+
+      try {
+        cost = selected.reduce((sum, id) => sum + POLICIES[id].cost, 0);
+        record('Initialize workflow · ' + (cost ? cost + ' units reserved for policies.' : 'no policies attached.'), 'info');
+        checkBudget();
+        level.run(t);
+        if (duplicates) fail('DUPLICATE SIDE EFFECTS · the workflow reached the end but repeated a committed write.');
+        record('RECOVERY VERIFIED · zero duplicate side effects.', 'good');
+        result = { solved: true, status: level.status || 'Recovered', message: level.outcome };
+      } catch (error) {
+        if (error !== halted) throw error;
+      }
+      return { events, ...result };
+    }
+
+    function Metric({ label, value, tone }) {
+      return <div className="metric"><span className="tag">{label}</span><strong className={tone}>{value}</strong></div>;
+    }
+
+    function App() {
+      const [boot, setBoot] = useState(true);
+      const [index, setIndex] = useState(0);
+      const [selected, setSelected] = useState([]);
+      const [solved, setSolved] = useState([]);
+      const [run, setRun] = useState(null);
+      const [visible, setVisible] = useState(0);
+      const manual = useRef(null);
+      const trace = useRef(null);
+      const level = LEVELS[index];
+      const running = Boolean(run && visible < run.events.length);
+      const result = run && !running ? run : null;
+      const shown = run ? run.events.slice(0, visible) : [];
+      const latest = shown[shown.length - 1];
+      const policyCost = selected.reduce((sum, id) => sum + POLICIES[id].cost, 0);
+
+      useEffect(() => {
+        if (!running) return;
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const timer = setTimeout(() => {
+          const count = reduced ? run.events.length : visible + 1;
+          setVisible(count);
+          if (count === run.events.length && run.solved) {
+            setSolved(old => old.includes(index) ? old : [...old, index]);
+          }
+        }, reduced ? 0 : 205);
+        return () => clearTimeout(timer);
+      }, [index, run, running, visible]);
+
+      useEffect(() => {
+        if (trace.current) trace.current.scrollTop = trace.current.scrollHeight;
+      }, [visible]);
+
+      function resetTrace() {
+        setRun(null);
+        setVisible(0);
+      }
+
+      function changeLevel(next) {
+        setIndex(next);
+        setSelected([]);
+        resetTrace();
+      }
+
+      function toggle(id) {
+        setSelected(old => old.includes(id) ? old.filter(policy => policy !== id) : [...old, id]);
+        resetTrace();
+      }
+
+      if (boot) {
+        return <main className="boot">
+          <section className="panel" aria-labelledby="boot-title">
+            <div className="panel-head"><span className="eyebrow">// reliability training range</span><span className="tag good">● READY</span></div>
+            <div className="boot-body">
+              <h1 id="boot-title">loop-breaker</h1>
+              <p>Inject a fault. Watch the agent fail. Then wire in the minimum policies needed to keep cost and side effects in check.</p>
+              <button className="primary" onClick={() => setBoot(false)}>Skip Boot / Enter Simulator →</button>
+              <a href="../../">← All games</a>
+            </div>
+          </section>
+        </main>;
+      }
+
+      return <main className="shell">
+        <nav className="top" aria-label="Simulator navigation">
+          <a href="../../">← All games</a>
+          <button onClick={() => manual.current.showModal()}>Field Manual</button>
+        </nav>
+        <header className="masthead">
+          <div>
+            <div className="eyebrow">// Runtime reliability · fault-injection range</div>
+            <h1>loop-breaker</h1>
+            <p>Replay the fault. Recover without compounding it.</p>
+          </div>
+          <label className="level-picker">
+            <span className="tag">Select level · {solved.length}/{LEVELS.length} solved</span>
+            <select value={index} disabled={running} onChange={e => changeLevel(Number(e.target.value))}>
+              {LEVELS.map((item, i) => <option value={i} key={item.name}>{String(i + 1).padStart(2, '0')} / {item.name}{solved.includes(i) ? ' ✓' : ''}</option>)}
+            </select>
+          </label>
+        </header>
+        <section aria-label="Live Telemetry HUD" className="telemetry">
+          <Metric label="Duplicate Side Effects" value={latest?.duplicates ?? 0} tone={latest?.duplicates ? 'bad' : 'good'} />
+          <Metric label="Workflow Status" value={result?.status || (running ? 'Running' : 'Standby')} tone={result ? (result.solved ? 'good' : 'bad') : 'info'} />
+          <Metric label="Steps · Cost vs Budget" value={`${latest?.steps ?? 0}/${level.steps} · ${latest?.cost ?? 0}/${level.cost} u`}
+            tone={latest && (latest.steps > level.steps || latest.cost > level.cost) ? 'bad' : 'warn'} />
+          <Metric label="Active Scenario" value={`Level ${index + 1} / ${LEVELS.length}`} tone="info" />
+        </section>
+        <div className="bench">
+          <div className="rig">
+            <section className="panel" aria-labelledby="brief-title">
+              <div className="panel-head"><span className="eyebrow">01 / Workflow brief</span><span className="tag">Fault armed</span></div>
+              <div className="brief">
+                <h2 id="brief-title">{level.title}</h2>
+                <p>{level.brief}</p>
+                <div className="fault"><strong>Injected fault</strong>{level.fault}</div>
+              </div>
+            </section>
+            <section className="panel" aria-labelledby="rack-title">
+              <div className="panel-head"><h3 id="rack-title">Runtime Policy Rack</h3><span className="tag">{selected.length} attached</span></div>
+              <div className="policy-list">
+                {[...level.rack, 'stop'].map(id => {
+                  const policy = POLICIES[id];
+                  const active = selected.includes(id);
+                  return <button key={id} className="policy" type="button" aria-pressed={active} disabled={running} onClick={() => toggle(id)}>
+                    <span className="mark" aria-hidden="true">{active ? '[×]' : '[ ]'}</span>
+                    <span><strong>{policy.name}</strong><small>{policy.detail}</small></span>
+                    <span className="tag warn">+{policy.cost} u</span>
+                  </button>;
+                })}
+              </div>
+              <div className="actions">
+                <button className="primary" disabled={running} onClick={() => { setVisible(0); setRun(simulate(level, selected)); }}>
+                  {running ? 'Running…' : '▶ Run Chaos Trace'}
+                </button>
+                <span className="tag">Policy cost: {policyCost} u</span>
+              </div>
+            </section>
+          </div>
+          <section className="panel" aria-labelledby="trace-title">
+            <div className="panel-head"><h3 id="trace-title">Chaos Trace</h3><span className={'tag ' + (running ? 'warn' : 'info')}>{running ? '● Live' : result ? '● Replay complete' : '○ Ready'}</span></div>
+            <div className="trace" ref={trace} tabIndex="0" aria-label="Trace event log">
+              {run ? <ol>{shown.map((event, i) => <li key={i} className={event.tone}><span className="seq" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span><span>{event.message}</span></li>)}</ol>
+                : <p className="empty">&gt; Run the trace to watch the injected fault and its consequences.</p>}
+            </div>
+            <div className="diagnosis">
+              <div className="diagnosis-head">
+                <h3>Post-mortem</h3>
+                {result && <span className={'tag ' + (result.solved ? 'good' : 'bad')}>{result.solved ? '✓ Solved' : '× Failed'}</span>}
+              </div>
+              <div aria-live="polite">
+                <p>{result?.message || (running ? 'Collecting evidence…' : 'No run yet. Start unprotected to establish a baseline, or attach policies first.')}</p>
+                {result?.solved && <p className="takeaway">{level.lesson}</p>}
+              </div>
+              {result?.solved && (index < LEVELS.length - 1
+                ? <button onClick={() => changeLevel(index + 1)}>Next Level →</button>
+                : <p className="good">{solved.length === LEVELS.length ? 'Range complete. All eight incidents contained.' : 'Capstone contained. Use the level selector to revisit the range.'}</p>)}
+            </div>
+          </section>
+        </div>
+        <dialog className="panel" ref={manual} aria-labelledby="manual-title">
+          <div className="panel-head"><h2 id="manual-title">Field Manual</h2></div>
+          <div className="manual-body">
+            <p>This range replays deterministic tool failures. No real side effects occur.</p>
+            <ul>
+              <li><strong>Baseline:</strong> run without policies to see what the agent would do on its own.</li>
+              <li><strong>Policy rack:</strong> attach controls before a run. Each adds a fixed cost; work in the trace adds steps and cost.</li>
+              <li><strong>Solve:</strong> leave zero duplicate effects, stay inside both budgets, and complete the workflow or reach a safe fallback. Merely aborting is not enough.</li>
+              <li><strong>Replay:</strong> each run starts fresh. Use the post-mortem to distinguish a retryable fault from work that needs reconciliation, compensation, or escalation.</li>
+            </ul>
+            <form method="dialog"><button className="primary">Close Manual</button></form>
+          </div>
+        </dialog>
+      </main>;
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
