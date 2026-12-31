@@ -165,7 +165,9 @@
         sla: [960, 4.35, 97.8, 5], input: 4,
         nodes: [node("triage", "agent", "Intake Agent", 0), node("plan", "agent", "Planner", 2), node("write", "agent", "Writer", 4)],
         edges: [edge("in", "triage"), edge("triage", "plan"), edge("plan", "write"), edge("write", "out")],
-        cases: [sample("long issue report", 1, ["triage", "plan", "write"], { fullInput: true })]
+        cases: [sample("long issue report", 1, ["triage", "plan", "write"], { handoffs: [
+          edge("in", "triage"), edge("triage", "plan", "next", "summary"), edge("plan", "write", "next", "summary")
+        ] })]
       },
       {
         title: "Evaluator-Optimizer Loop", mission: "Draft a reconciled ledger entry and check it before release. An unlimited redraft can block the queue; zero retries misses the reliability target.",
@@ -278,7 +280,12 @@
         for (const forbidden of workload.avoid || []) {
           if (work.includes(forbidden)) failures.add(workload.name + ": should bypass " + start.find(n => n.work === forbidden).name + ".");
         }
-        if (workload.fullInput && !outbound.get("in").some(e => e.payload === "full")) failures.add(workload.name + ": intake requires Full History from Input.");
+        for (const { from, to, payload } of workload.handoffs || []) {
+          const handoff = incoming.get(to).find(e => e.from === from);
+          const route = nodes.get(from).name + " → " + nodes.get(to).name;
+          if (!handoff) failures.add(workload.name + ": missing handoff " + route + ".");
+          else if (handoff.payload !== payload) failures.add(workload.name + ": " + route + " requires " + payloadName(payload) + ".");
+        }
 
         let cost = 0;
         let context = 0;
