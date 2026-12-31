@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Model Router — Agentic Games</title>
+  <link rel="icon" href="data:,">
+  <meta name="description" content="Route production LLM traffic through eight cost, latency, and quality challenges.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0a0e0a;
+      --panel: #0e1711;
+      --border: #2a4132;
+      --green: #7fff9f;
+      --amber: #ffb84a;
+      --cyan: #6fe0ff;
+      --red: #ff6b6b;
+      --text: #d1e8d5;
+      --muted: #9ab49f;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.5 'JetBrains Mono', monospace; }
+    h1, h2, h3, p, figure { margin: 0; }
+    button, select, input { font: inherit; }
+    a, button, select, input { accent-color: var(--green); }
+    a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+    a { color: var(--cyan); }
+    button, select { background: #142219; border: 1px solid var(--border); color: var(--text); border-radius: 2px; }
+    button { cursor: pointer; padding: 7px 12px; }
+    button:not(:disabled):hover, select:hover { border-color: var(--green); }
+    button:disabled { cursor: not-allowed; opacity: .55; }
+    .grid-bg, .scanlines { position: fixed; inset: 0; pointer-events: none; }
+    .grid-bg { background-image: linear-gradient(#263a2b 1px, transparent 1px), linear-gradient(90deg, #263a2b 1px, transparent 1px); background-size: 36px 36px; opacity: .35; mask-image: radial-gradient(ellipse at 50% 30%, black, transparent 85%); }
+    .scanlines { z-index: 2; background: repeating-linear-gradient(transparent 0 3px, #7fff9f08 3px 4px); }
+    .app { max-width: 1200px; padding: 22px; position: relative; margin: auto; }
+    .panel, .header { border: 1px solid var(--border); background: var(--panel); }
+    .header { padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .brand, .hud { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .beacon { width: 9px; height: 9px; background: var(--green); box-shadow: 0 0 13px var(--green); border-radius: 50%; }
+    h1 { color: var(--green); font-size: 17px; font-weight: 800; letter-spacing: .09em; }
+    .label { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+    .hud strong { color: var(--green); }
+    .levels { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0; }
+    .levels .label { margin-right: 5px; }
+    .levels button { min-width: 42px; padding: 5px 8px; }
+    .levels button[aria-current] { border-color: var(--green); color: var(--green); background: #193021; }
+    .levels .complete { color: var(--green); }
+    .brief { position: relative; border-left: 3px solid var(--cyan); padding: 12px 16px; }
+    .brief .label { color: var(--cyan); }
+    .brief h2 { font: 700 clamp(21px, 3vw, 29px)/1.2 'Space Mono', monospace; margin: 4px 0; }
+    .brief p { max-width: 90ch; }
+    .gauges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
+    .gauge { padding: 10px 13px; --status: var(--red); border-top: 2px solid var(--status); }
+    .gauge.pass { --status: var(--green); }
+    .gauge p { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; flex-wrap: wrap; }
+    .gauge strong { color: var(--status); font-size: clamp(19px, 3vw, 27px); }
+    .gauge small { color: var(--status); }
+    .gauge .target { color: var(--muted); font-size: 11px; }
+    .workspace { display: grid; grid-template-columns: 1.16fr 1fr; gap: 12px; align-items: start; }
+    .board { padding: 13px 15px; min-width: 0; }
+    .panel-head { color: var(--green); display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 5px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .panel-head h3 { font-size: 13px; }
+    .route { display: grid; grid-template-columns: 1.6fr minmax(94px, 1fr) minmax(74px, .75fr); align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+    .route-head { padding-top: 8px; }
+    .mix { color: var(--cyan); margin-right: 7px; }
+    .route select { padding: 4px 5px; width: 100%; }
+    .switches { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 9px; }
+    .switch { display: flex; align-items: center; gap: 5px; padding: 6px; border: 1px solid var(--border); background: #111f16; }
+    .switch input { margin: 0 2px; flex: 0 0 auto; }
+    .threshold { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; margin-top: 7px; font-size: 11px; color: var(--muted); }
+    .threshold input { width: 100%; min-width: 0; }
+    .threshold output { color: var(--amber); min-width: 4ch; text-align: right; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+    .primary { background: var(--green); border-color: var(--green); color: var(--bg); font-weight: 800; }
+    .primary:not(:disabled):hover { background: #b6ffc8; }
+    .flow-rail { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 0; color: var(--cyan); }
+    .flow-rail b { background: #12242a; border: 1px solid #2a4952; padding: 5px 7px; font-size: 11px; }
+    .flow-rail b:last-child { color: var(--amber); border-color: #5c4826; background: #211b12; }
+    .spend { display: flex; height: 6px; background: #223129; margin: 4px 0; overflow: hidden; }
+    .spend span:first-child { background: var(--cyan); }
+    .spend span:last-child { background: var(--amber); }
+    .legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; font-size: 11px; color: var(--muted); }
+    .legend b { color: var(--cyan); }
+    .legend span:last-child b { color: var(--amber); }
+    .reference { margin-top: 7px; color: var(--muted); font-size: 11px; }
+    .reference strong { color: var(--cyan); }
+    .diagnostics { margin-top: 9px; padding-top: 7px; border-top: 1px solid var(--border); }
+    .diagnostics ul { margin: 4px 0 0; padding-left: 16px; color: var(--text); font-size: 11px; }
+    .diagnostics li + li { margin-top: 3px; }
+    .diagnostics li::marker { color: var(--amber); }
+    .success { color: var(--green); margin-top: 4px; }
+    .footer { margin-top: 10px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    dialog { width: min(92%, 650px); max-height: 90vh; overflow: auto; background: var(--panel); color: var(--text); border: 1px solid var(--green); padding: 20px; }
+    dialog::backdrop { background: #000c; }
+    dialog h2 { color: var(--green); margin-bottom: 10px; font-family: 'Space Mono', monospace; }
+    dialog p + p { margin-top: 10px; }
+    dialog form { margin-top: 14px; }
+    .report { margin-top: 12px; padding: 13px 15px; border-color: var(--green); }
+    .report h2 { color: var(--green); font-family: 'Space Mono', monospace; }
+    .report p { margin-top: 4px; }
+    @media (max-width: 800px) { .workspace { grid-template-columns: 1fr; } }
+    @media (max-width: 460px) {
+      .app { padding: 10px; }
+      .gauges { gap: 5px; }
+      .gauge { padding: 6px; }
+      .gauge .label { letter-spacing: 0; }
+      .route { grid-template-columns: 1fr 87px 62px; gap: 4px; }
+      .mix { display: block; }
+    }
+  </style>
+</head>
+<body>
+  <div class="grid-bg" aria-hidden="true"></div>
+  <div class="scanlines" aria-hidden="true"></div>
+  <div id="root"></div>
+  <noscript>Enable JavaScript to play Model Router.</noscript>
+  <script id="simulation">
+    const TIERS = [
+      { name: 'Small', cost: 0.60, latency: 210, quality: [96, 65, 36, 17], confidence: [92, 73, 46, 26] },
+      { name: 'Mid', cost: 2.60, latency: 370, quality: [98, 94, 63, 40], confidence: [95, 88, 66, 50] },
+      { name: 'Frontier', cost: 9.80, latency: 620, quality: [99, 98, 86, 69], confidence: [98, 94, 87, 73] },
+    ];
+    const EFFORTS = [
+      { name: 'Off', cost: 0, latency: 0, gain: [0, 0, 0, 0] },
+      { name: 'Low', cost: .18, latency: 130, gain: [0, 2, 5, 5] },
+      { name: 'Med', cost: .44, latency: 310, gain: [1, 3, 9, 13] },
+      { name: 'High', cost: .85, latency: 650, gain: [1, 4, 12, 27] },
+    ];
+    const CONFIDENCE_BANDS = [[-10, .2], [0, .6], [10, .2]];
+    const LATENCY_BANDS = [[.85, .1], [1, .83], [1.3, .07]];
+    const bucket = (name, share, mix, prefix = 0, hit = 0) => ({ name, share, mix, prefix, hit });
+
+    const LEVELS = [
+      {
+        name: 'Startup Support Desk',
+        brief: 'Every ticket goes to the most expensive model. Right-size the routine triage queue without dropping the quality floor.',
+        sla: { cost: .8, latency: 380, quality: 95 },
+        buckets: [bucket('Simple triage', 100, [100, 0, 0, 0])],
+      },
+      {
+        name: 'Tool-Calling Assistant',
+        brief: 'Schema-valid tool calls cost more than plain replies. Route each queue by what its job actually needs.',
+        sla: { cost: 1.55, latency: 515, quality: 94.5 },
+        buckets: [bucket('Quick replies', 60, [100, 0, 0, 0]), bucket('Tool calls', 40, [0, 100, 0, 0])],
+      },
+      {
+        name: 'Confidence Cascade',
+        brief: 'A single queue hides a difficult minority. Start cheap and retry only low-confidence requests. Aim for about 90% quality at about 20% of Frontier-only spend with the same reasoning effort.',
+        sla: { cost: 2.85, latency: 1210, quality: 90 },
+        buckets: [bucket('Mixed tickets', 100, [85, 0, 0, 15])],
+      },
+      {
+        name: 'Long-Context Docs Copilot',
+        brief: 'Most requests share a long reference prefix. Reuse it on matching requests; lowering model tier would sacrifice grounded tool calls.',
+        sla: { cost: 4.2, latency: 750, quality: 94 },
+        buckets: [bucket('Documentation queries', 100, [0, 100, 0, 0], 3, .96)],
+      },
+      {
+        name: 'Reasoning Effort Budget',
+        brief: 'Incident retrospectives need reasoning, but routine tool calls do not. Spend the extra decode time where it buys a pass.',
+        sla: { cost: 5, latency: 1220, quality: 94.2 },
+        buckets: [bucket('Runbook calls', 80, [0, 100, 0, 0]), bucket('Incident reviews', 20, [0, 0, 100, 0])],
+      },
+      {
+        name: 'Latency-Critical Agent',
+        brief: 'Interactive tool traffic has a hard tail SLA. Cheap calls help only if the resulting retries stay out of the slowest five percent.',
+        sla: { cost: 2.9, latency: 510, quality: 93.6 },
+        buckets: [bucket('Live actions', 100, [0, 97, 3, 0])],
+      },
+      {
+        name: 'Multi-Turn Agent Fleet',
+        brief: 'Four workloads share one budget. Keep routine requests cheap, reuse stable prefixes and reserve expensive thinking for real debugging.',
+        sla: { cost: 2.4, latency: 1100, quality: 95 },
+        buckets: [
+          bucket('Inbound triage', 50, [100, 0, 0, 0]),
+          bucket('Tool calls', 25, [0, 100, 0, 0]),
+          bucket('Playbook lookups', 15, [0, 100, 0, 0], 2, .9),
+          bucket('Debugging', 10, [70, 0, 30, 0]),
+        ],
+      },
+      {
+        name: 'Peak Production Fleet',
+        brief: 'Peak traffic is live. Balance a mixed queue, expensive shared docs and a handful of critical incidents without breaching any SLA.',
+        sla: { cost: 3.35, latency: 1270, quality: 95 },
+        buckets: [
+          bucket('Quick replies', 38, [100, 0, 0, 0]),
+          bucket('Mixed operations', 36, [80, 0, 20, 0]),
+          bucket('Docs & tools', 20, [0, 100, 0, 0], 3, .92),
+          bucket('Critical incidents', 6, [0, 0, 0, 100]),
+        ],
+      },
+    ];
+
+    function defaultPolicy(level) {
+      return { routes: level.buckets.map(() => ({ tier: 2, effort: 3 })), cascade: false, threshold: 70, cache: false };
+    }
+
+    function call(tier, effort, prefix, cacheHit) {
+      return {
+        cost: tier.cost * (1 + effort.cost + prefix * (cacheHit ? .15 : 1)),
+        latency: tier.latency + effort.latency + prefix * (cacheHit ? 65 : 370),
+      };
+    }
+
+    function simulate(level, policy) {
+      let firstSpend = 0, retrySpend = 0, escalated = 0, quality = 0;
+      const latencies = [];
+      level.buckets.forEach(({ share, mix, prefix, hit }, i) => {
+        const { tier: tierIndex, effort: effortIndex } = policy.routes[i];
+        const tier = TIERS[tierIndex];
+        const effort = EFFORTS[effortIndex];
+        const hitRate = policy.cache ? hit : 0;
+        const cacheBands = hitRate ? [[false, 1 - hitRate], [true, hitRate]] : [[false, 1]];
+        mix.forEach((portion, difficulty) => {
+          if (!portion) return;
+          CONFIDENCE_BANDS.forEach(([offset, confidenceWeight]) => {
+            const weight = share * portion / 10000 * confidenceWeight;
+            const retry = policy.cascade && tierIndex < 2 && tier.confidence[difficulty] + offset < policy.threshold;
+            const resultTier = retry ? TIERS[2] : tier;
+            quality += weight * Math.min(100, resultTier.quality[difficulty] + effort.gain[difficulty]);
+            if (retry) escalated += weight;
+            cacheBands.forEach(([firstHit, firstWeight]) => {
+              const first = call(tier, effort, prefix, firstHit);
+              firstSpend += weight * firstWeight * first.cost;
+              (retry ? cacheBands : [[false, 1]]).forEach(([retryHit, retryWeight]) => {
+                const fallback = retry ? call(TIERS[2], effort, prefix, retryHit) : { cost: 0, latency: 0 };
+                const pathWeight = weight * firstWeight * retryWeight;
+                retrySpend += pathWeight * fallback.cost;
+                LATENCY_BANDS.forEach(([factor, latencyWeight]) => {
+                  if (pathWeight) latencies.push([(first.latency + fallback.latency) * factor, pathWeight * latencyWeight]);
+                });
+              });
+            });
+          });
+        });
+      });
+      let cumulative = 0;
+      const p95 = latencies.sort(([a], [b]) => a - b).find(([, weight]) => {
+        cumulative += weight;
+        return cumulative >= .95 - 1e-9;
+      });
+      return {
+        cost: firstSpend + retrySpend, latency: p95 ? Math.round(p95[0]) : 0,
+        quality, firstSpend, retrySpend, escalated,
+      };
+    }
+
+    function score({ cost, latency, quality }, sla) {
+      return { cost: cost <= sla.cost + 1e-9, latency: latency <= sla.latency, quality: quality >= sla.quality - 1e-9 };
+    }
+  </script>
+  <script type="text/babel">
+    const { useRef, useState } = React;
+    const serial = (i) => String(i + 1).padStart(2, '0');
+    const money = (v) => '$' + v.toFixed(2);
+    const percent = (v) => v.toFixed(1) + '%';
+
+    function Gauge({ label, value, passing, target }) {
+      return (
+        <div className={'panel gauge' + (passing ? ' pass' : '')}>
+          <h3 className="label">{label}</h3>
+          <p><strong>{value}</strong><small>{passing ? '✓ PASS' : '× FAIL'}</small></p>
+          <div className="target">SLA {target}</div>
+        </div>
+      );
+    }
+
+    function Telemetry({ metrics, checks, cache, hasPrefix, frontier, solved }) {
+      const { cost, firstSpend, retrySpend, escalated } = metrics;
+      const diagnostics = [
+        !checks.cost && (hasPrefix && !cache
+          ? 'Spend over cap. Cache the shared prefix before trading away quality.'
+          : retrySpend > firstSpend
+            ? 'Retries drive most of the spend. Lower the threshold or start in a better tier.'
+            : 'Spend over cap. Try a cheaper first pass or less reasoning for routine traffic.'),
+        !checks.latency && (hasPrefix && !cache
+          ? 'Long prompt prefill can raise P95. Cache the repeated prefix.'
+          : escalated >= .05
+            ? 'Sequential retries can raise P95. Lower the threshold or start in a stronger tier.'
+            : 'Tail latency over SLA. Trim reasoning or move easy traffic to a faster tier.'),
+        !checks.quality && 'Quality below floor. Raise tier or reasoning on harder work, or escalate more low-confidence calls.',
+      ].filter(Boolean);
+      return (
+        <section className="panel board" aria-label="Traffic telemetry">
+          <div className="panel-head"><h3>02 / TRAFFIC TELEMETRY</h3><span className="label">Live sample</span></div>
+          <figure aria-label="Traffic flow and spend breakdown">
+            <div className="flow-rail">
+              <b>100% IN</b><span aria-hidden="true">→</span><b>FIRST PASS</b><span aria-hidden="true">→</span>
+              <b>{percent(escalated * 100)} RETRY</b>
+            </div>
+            <div className="spend" aria-hidden="true">
+              <span style={{width: (cost ? firstSpend / cost * 100 : 0) + '%'}}></span>
+              <span style={{width: (cost ? retrySpend / cost * 100 : 0) + '%'}}></span>
+            </div>
+            <figcaption className="legend">
+              <span><b>{money(firstSpend)}</b> first pass / 1k</span>
+              <span><b>{money(retrySpend)}</b> retries / 1k</span>
+            </figcaption>
+          </figure>
+          {frontier && (
+            <p className="reference">
+              <strong>{percent(cost / frontier.cost * 100)}</strong> of Frontier-only spend
+              ({money(frontier.cost)} / 1k at the same effort)
+            </p>
+          )}
+          <div className="diagnostics" aria-live="polite">
+            <div className="label">Operator notes</div>
+            {diagnostics.length > 0
+              ? <ul>{diagnostics.map((message) => <li key={message}>{message}</li>)}</ul>
+              : <p className="success">{solved ? 'Policy accepted. All three service levels held.' : 'All SLAs in range. Submit this policy to clear the level.'}</p>}
+          </div>
+        </section>
+      );
+    }
+
+    function FieldManual({ modal }) {
+      return (
+        <dialog ref={modal} aria-labelledby="manual-title">
+          <h2 id="manual-title">Field manual</h2>
+          <p><b>Mission.</b> Tune the traffic policy until all three live gauges pass, then submit it. Each level starts with Frontier and High reasoning on every request.</p>
+          <p><b>Tier &amp; effort.</b> Larger models handle harder jobs more reliably. Extra reasoning buys quality on complex jobs, but costs more and adds decode time to every call in that bucket.</p>
+          <p><b>Cascade.</b> Small and Mid start the request; scores below the threshold trigger a sequential Frontier retry at the same effort. Higher thresholds catch more hard work, but also retry more good answers. Confidence is a signal, not the actual outcome.</p>
+          <p><b>Cache.</b> A hit reduces only the repeated input prefix cost and time to first token; it does not change decoding or quality. Misses still pay full price and can dominate P95 even when average cost drops.</p>
+          <p><b>Read the gauges.</b> P95 is the latency at or below which 95% of the whole fleet finishes, including retries. Quality is the expected share of replies that pass their task checks. A policy is dominated if another is no worse on all three metrics and better on at least one; try improving a passing policy without trading anything away.</p>
+          <form method="dialog"><button className="primary">Back to console</button></form>
+        </dialog>
+      );
+    }
+
+    function App() {
+      const [index, setIndex] = useState(0);
+      const [policies, setPolicies] = useState(() => LEVELS.map(defaultPolicy));
+      const [cleared, setCleared] = useState([]);
+      const [submitted, setSubmitted] = useState(null);
+      const manual = useRef(null);
+      const level = LEVELS[index];
+      const policy = policies[index];
+      const metrics = simulate(level, policy);
+      const checks = score(metrics, level.sla);
+      const ready = Object.values(checks).every(Boolean);
+      const won = cleared.length === LEVELS.length;
+      const solved = submitted === index;
+      const hasPrefix = level.buckets.some(({ hit }) => hit > 0);
+      const frontier = index === 2 && simulate(level, {
+        ...policy,
+        routes: policy.routes.map((route) => ({ ...route, tier: 2 })),
+      });
+
+      function change(update) {
+        setPolicies((previous) => previous.map((entry, i) => i === index ? update(entry) : entry));
+        setSubmitted(null);
+      }
+
+      function updateRoute(i, key, value) {
+        change((previous) => ({
+          ...previous,
+          routes: previous.routes.map((route, n) => n === i ? { ...route, [key]: value } : route),
+        }));
+      }
+
+      function selectLevel(i) {
+        setIndex(i);
+        setSubmitted(null);
+      }
+
+      function submit() {
+        if (!ready) return;
+        setCleared((previous) => previous.includes(index) ? previous : [...previous, index]);
+        setSubmitted(index);
+      }
+
+      const next = LEVELS.findIndex((_, i) => i > index && !cleared.includes(i));
+      const nextOpen = next < 0 ? LEVELS.findIndex((_, i) => !cleared.includes(i)) : next;
+      return (
+        <main className="app">
+          <header className="header">
+            <div className="brand">
+              <span className="beacon" aria-hidden="true"></span>
+              <div><h1>MODEL ROUTER</h1><p className="label">Traffic &amp; Budget Optimizer</p></div>
+            </div>
+            <div className="hud">
+              <span className="label">Cleared <strong>{cleared.length} / {LEVELS.length}</strong></span>
+              <button onClick={() => manual.current.showModal()}>Field Manual</button>
+              <a href="../../index.html">← hub</a>
+            </div>
+          </header>
+          <nav className="levels" aria-label="Select level">
+            <span className="label">Scenarios</span>
+            {LEVELS.map((item, i) => (
+              <button key={item.name} className={cleared.includes(i) ? 'complete' : ''}
+                aria-label={`Level ${i + 1}: ${item.name}${cleared.includes(i) ? ', cleared' : ''}`}
+                aria-current={i === index ? 'step' : undefined} onClick={() => selectLevel(i)}>
+                {serial(i)}{cleared.includes(i) ? ' ✓' : ''}
+              </button>
+            ))}
+          </nav>
+          <section className="panel brief" aria-labelledby="level-title">
+            <p className="label">Scenario {serial(index)} / {LEVELS.length}</p>
+            <h2 id="level-title">{level.name}</h2>
+            <p>{level.brief}</p>
+          </section>
+          <section className="gauges" aria-label="Live service level gauges">
+            <Gauge label="Cost / 1k requests" value={money(metrics.cost)} passing={checks.cost} target={'≤ ' + money(level.sla.cost)} />
+            <Gauge label="P95 latency" value={metrics.latency + ' ms'} passing={checks.latency} target={'≤ ' + level.sla.latency + ' ms'} />
+            <Gauge label="Quality pass rate" value={percent(metrics.quality)} passing={checks.quality} target={'≥ ' + percent(level.sla.quality)} />
+          </section>
+          <div className="workspace">
+            <section className="panel board" aria-label="Routing policy">
+              <div className="panel-head"><h3>01 / ROUTING POLICY</h3><span className="label">{level.buckets.length} traffic {level.buckets.length === 1 ? 'bucket' : 'buckets'}</span></div>
+              <div className="route route-head label"><span>Traffic mix</span><span>Model tier</span><span>Effort</span></div>
+              {level.buckets.map(({ name, share, hit }, i) => (
+                <div className="route" key={name}>
+                  <div><b className="mix">{share}%</b>{name}{hit > 0 && <div className="label">{Math.round(hit * 100)}% prefix hit potential</div>}</div>
+                  <select aria-label={name + ' model tier'} value={policy.routes[i].tier} onChange={(e) => updateRoute(i, 'tier', Number(e.target.value))}>
+                    {TIERS.map(({ name }, n) => <option key={name} value={n}>{name}</option>)}
+                  </select>
+                  <select aria-label={name + ' reasoning effort'} value={policy.routes[i].effort} onChange={(e) => updateRoute(i, 'effort', Number(e.target.value))}>
+                    {EFFORTS.map(({ name }, n) => <option key={name} value={n}>{name}</option>)}
+                  </select>
+                </div>
+              ))}
+              <div className="switches">
+                <label className="switch"><input type="checkbox" checked={policy.cascade} onChange={(e) => change((p) => ({ ...p, cascade: e.target.checked }))} />Confidence cascade</label>
+                <label className="switch"><input type="checkbox" checked={policy.cache} onChange={(e) => change((p) => ({ ...p, cache: e.target.checked }))} />Prompt caching</label>
+              </div>
+              <div className="threshold">
+                <label htmlFor="threshold">Retry below</label>
+                <input id="threshold" type="range" min="0" max="100" step="5" value={policy.threshold} disabled={!policy.cascade}
+                  onChange={(e) => change((p) => ({ ...p, threshold: Number(e.target.value) }))} />
+                <output htmlFor="threshold">{policy.threshold}%</output>
+              </div>
+              <div className="actions">
+                <button className="primary" disabled={!ready || solved} onClick={submit}>{solved ? 'Policy accepted ✓' : 'Submit policy →'}</button>
+                <button onClick={() => change(() => defaultPolicy(level))}>Reset policy</button>
+              </div>
+            </section>
+            <div>
+              <Telemetry metrics={metrics} checks={checks} cache={policy.cache} hasPrefix={hasPrefix} frontier={frontier} solved={solved} />
+              {solved && (
+                <section className="panel report" aria-live="polite">
+                  <h2>{won ? 'Fleet certified // 8 of 8' : 'Scenario cleared'}</h2>
+                  <p>{won ? 'Every traffic mix now has a policy that meets its budget, tail latency, and quality targets.' : 'Policy deployed under simulated traffic.'}</p>
+                  {!won && <div className="actions"><button className="primary" onClick={() => selectLevel(nextOpen)}>Next scenario →</button></div>}
+                </section>
+              )}
+            </div>
+          </div>
+          <footer className="footer label"><span>Simulated traffic · No API calls</span><span>Routing console // MR-08</span></footer>
+          <FieldManual modal={manual} />
+        </main>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
