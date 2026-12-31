@@ -252,15 +252,22 @@
       };
     }
 
+    const formatCost = (value) => value.toFixed(2);
+    const formatQuality = (value) => value.toFixed(1);
+
     function score({ cost, latency, quality }, sla) {
-      return { cost: cost <= sla.cost + 1e-9, latency: latency <= sla.latency, quality: quality >= sla.quality - 1e-9 };
+      return {
+        cost: Number(formatCost(cost)) <= sla.cost,
+        latency: Math.round(latency) <= sla.latency,
+        quality: Number(formatQuality(quality)) >= sla.quality,
+      };
     }
   </script>
   <script type="text/babel">
     const { useRef, useState } = React;
     const serial = (i) => String(i + 1).padStart(2, '0');
-    const money = (v) => '$' + v.toFixed(2);
-    const percent = (v) => v.toFixed(1) + '%';
+    const money = (v) => '$' + formatCost(v);
+    const percent = (v) => formatQuality(v) + '%';
 
     function Gauge({ label, value, passing, target }) {
       return (
