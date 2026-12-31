@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Orchestrator — Agentic Games</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230a0e0a'/%3E%3Cpath d='M3 4l4 4-4 4m5 0h5' fill='none' stroke='%237fff9f' stroke-width='1.5'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    :root { color-scheme: dark; --bg: #0a0e0a; --panel: #101910; --border: #2c4431; --text: #d3e7d4; --muted: #9ab39e; --green: #7fff9f; --cyan: #6fe0ff; --amber: #ffb84a; --red: #ff6b6b; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.55 "JetBrains Mono", monospace; }
+    body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 5; background: repeating-linear-gradient(transparent 0 3px, #7fff9f05 3px 4px); }
+    a { color: var(--cyan); }
+    button, select { font: inherit; color: var(--text); background: #142016; border: 1px solid var(--border); border-radius: 3px; padding: 6px 9px; }
+    button { cursor: pointer; }
+    button:hover:not(:disabled), select:hover:not(:disabled) { border-color: var(--cyan); }
+    :focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+    :disabled { opacity: .5; cursor: default; }
+    h1, h2, h3, p { margin: 0; }
+    .app { max-width: 1320px; margin: auto; padding: 18px 24px 28px; }
+    .top, .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .top { border-bottom: 1px solid var(--border); padding-bottom: 11px; margin-bottom: 12px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .beacon { width: 9px; height: 9px; background: var(--green); box-shadow: 0 0 13px var(--green); border-radius: 50%; }
+    h1 { font-size: 20px; line-height: 1.15; letter-spacing: .04em; color: var(--green); }
+    h2 { font-size: 21px; line-height: 1.25; margin: 3px 0 5px; }
+    h3, .kicker { font-size: 11px; font-weight: 700; letter-spacing: .11em; text-transform: uppercase; color: var(--muted); }
+    .subtle { color: var(--muted); font-size: 11px; }
+    .level-nav { display: flex; gap: 5px; flex-wrap: wrap; margin: 10px 0 12px; }
+    .level-nav button { min-width: 38px; }
+    .level-nav button[aria-current] { color: var(--cyan); border-color: var(--cyan); }
+    .level-nav .complete { color: var(--green); }
+    .brief { padding: 11px 15px; border: 1px solid var(--border); border-left: 3px solid var(--amber); background: var(--panel); }
+    .brief .kicker { color: var(--amber); }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 302px; align-items: start; gap: 12px; margin-top: 12px; }
+    .panel { border: 1px solid var(--border); background: var(--panel); }
+    .panel-head { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+    .canvas-scroll { overflow: auto; background-color: #0a130e; background-image: radial-gradient(#2a4934 1px, transparent 1px); background-size: 16px 16px; }
+    .canvas { position: relative; width: 850px; height: 252px; margin: auto; }
+    .wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .wire { stroke: #b28951; fill: none; stroke-width: 2; stroke-dasharray: 6 4; marker-end: url(#arrow-full); }
+    .wire.summary { stroke: #4eaec7; stroke-dasharray: none; marker-end: url(#arrow-summary); }
+    .wire.selected { stroke-width: 3; }
+    .wire.idle:not(.selected) { opacity: .35; }
+    .wire.active { stroke: var(--green); stroke-width: 3; stroke-dasharray: 7 4; marker-end: url(#arrow-active); animation: flow .45s linear infinite; }
+    @keyframes flow { to { stroke-dashoffset: -22; } }
+    .node { position: absolute; width: 116px; height: 48px; padding: 3px 4px; text-align: center; line-height: 1.3; font-size: 11px; font-weight: 700; background: #15231a; border-color: #456751; }
+    .node small { display: block; color: var(--cyan); font-size: 9px; font-weight: 500; }
+    .node.endpoint { width: 72px; }
+    .node[aria-pressed="true"] { border-color: var(--cyan); box-shadow: 0 0 0 1px var(--cyan); }
+    .node.active { border-color: var(--green); color: var(--green); box-shadow: 0 0 12px #7fff9f55; }
+    .node.idle { border-style: dashed; color: var(--muted); }
+    .legend { padding: 6px 12px; border-top: 1px solid var(--border); }
+    .legend span { white-space: nowrap; }
+    .full-key { color: var(--amber); }
+    .summary-key { color: var(--cyan); }
+    .inspector { min-height: 135px; }
+    .inspector-body { display: grid; gap: 8px; padding: 10px 12px; }
+    .port { display: grid; grid-template-columns: 79px 1fr; align-items: start; gap: 7px; }
+    .port > label { color: var(--cyan); padding-top: 4px; }
+    .targets { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .handoff { display: flex; align-items: center; gap: 5px; padding: 2px 3px 2px 6px; border: 1px solid var(--border); border-radius: 3px; }
+    .handoff button, .targets select { padding: 3px 5px; font-size: 11px; }
+    .sla { padding: 6px 12px 8px; }
+    .metric { padding: 8px 0; border-bottom: 1px solid #263a2b; }
+    .metric:last-child { border: 0; }
+    .metric strong { font-size: 15px; }
+    .metric .row { flex-wrap: nowrap; }
+    .rail { margin-top: 4px; height: 3px; background: #283c2d; }
+    .rail i { display: block; height: 100%; background: currentColor; transition: width .15s linear; }
+    .pass { color: var(--green); }
+    .fail { color: var(--red); }
+    .running { color: var(--cyan); }
+    .trace { padding: 9px 12px 12px; }
+    .trace ul { margin: 6px 0 0; padding-left: 17px; }
+    .trace li { margin: 3px 0; }
+    .trace p, .trace li { overflow-wrap: anywhere; }
+    .trace-scroll { max-height: 150px; overflow: auto; margin-top: 7px; padding-top: 5px; border-top: 1px solid var(--border); }
+    .trace-scroll summary { cursor: pointer; color: var(--cyan); }
+    .lesson { margin-top: 8px; padding: 7px 9px; border-left: 2px solid var(--green); background: #16301d; }
+    .primary { background: #193721; color: var(--green); border-color: #568965; font-weight: 800; }
+    .boot { min-height: 100vh; display: grid; place-items: center; padding: 20px; background: radial-gradient(ellipse at center, #14351f, var(--bg) 70%); }
+    .boot-card { width: min(100%, 610px); padding: 30px; border: 1px solid #416d4b; background: var(--bg); box-shadow: 0 0 60px #7fff9f16; }
+    .boot h1 { font-size: clamp(25px, 6vw, 44px); margin: 9px 0; }
+    .boot p { margin-bottom: 14px; }
+    dialog { width: min(690px, calc(100% - 28px)); max-height: 90vh; background: var(--panel); border: 1px solid var(--cyan); color: var(--text); padding: 18px 22px; }
+    dialog::backdrop { background: #010503dd; }
+    dialog dt { color: var(--cyan); font-weight: 700; margin-top: 7px; }
+    dialog dd { margin: 0; }
+    dialog p { margin: 8px 0; }
+    @media (max-width: 960px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 530px) { .app { padding: 12px; } .port { grid-template-columns: 1fr; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <noscript>Orchestrator requires JavaScript. <a href="../../">Back to Agentic Games</a></noscript>
+  <script type="text/babel">
+    const { useEffect, useRef, useState } = React;
+
+    const TYPES = {
+      code: { name: "Deterministic Code", label: "CODE", ms: 22, cost: .06, reliability: .999, tokens: .5, ports: ["pass", "reject"], role: "Apply an exact rule. Rejected inputs can bypass all model calls." },
+      router: { name: "Router", label: "ROUTER", ms: 65, cost: .22, reliability: .996, tokens: .5, ports: ["default", "alternate", "exception"], role: "Choose one path based on the request. Unwired alternate and exception ports fall back to default." },
+      agent: { name: "Specialist Agent", label: "SPECIALIST", ms: 260, cost: 1.1, reliability: .994, tokens: 3, ports: ["next"], role: "Perform one unit of model work. Every extra hop adds latency, cost, and possible context loss." },
+      fan: { name: "Parallel Fan-Out", label: "FAN-OUT", ms: 38, cost: .12, reliability: .999, tokens: .5, ports: ["parallel"], role: "Start independent branches together. Shared downstream nodes wait for those branches to finish, then run once." },
+      verify: { name: "Verifier Gate", label: "VERIFIER", ms: 130, cost: .55, reliability: .995, tokens: .3, ports: ["next"], role: "Check candidate work and give directly wired specialists a bounded retry budget. Each worker retries independently." },
+      human: { name: "Human Escalation", label: "HUMAN", ms: 720, cost: 5.8, reliability: .999, tokens: .1, ports: ["next"], role: "Send only exceptions to an on-call reviewer. This is reliable but takes time and costs more." },
+      entry: { name: "Input", label: "SOURCE", ms: 0, cost: 0, reliability: 1, tokens: 0, ports: ["next"] },
+      finish: { name: "Output", label: "SINK", ms: 0, cost: 0, reliability: 1, tokens: 0, ports: [] }
+    };
+
+    const node = (id, type, name, col, row = 1, work = id, reliability) => ({ id, type, name, x: 94 + col * 135, y: 24 + row * 76, work, reliability });
+    const entry = { id: "in", type: "entry", name: "INPUT", x: 7, y: 100 };
+    const finish = { id: "out", type: "finish", name: "OUTPUT", x: 771, y: 100 };
+    const edge = (from, to, port = "next", payload = "full") => ({ from, to, port, payload });
+    const sample = (name, weight, need, options = {}) => ({ name, weight, need, ...options });
+    const LEVELS = [
+      {
+        title: "Single-Agent Baseline", mission: "Tag a short support ticket. The first specialist can already do the job; the blueprint currently has two extra reviewers.",
+        hint: "Select Ticket Tagger. Replace its next handoff with Output.",
+        lesson: "The tagger met every target on its own. Extra agents added coordination and drift without adding necessary work.",
+        sla: [380, 1.65, 98, 4], input: 2,
+        nodes: [node("tag", "agent", "Ticket Tagger", 0), node("review", "agent", "Tone Review", 2), node("lead", "agent", "Lead Agent", 4)],
+        edges: [edge("in", "tag"), edge("tag", "review"), edge("review", "lead"), edge("lead", "out")],
+        cases: [sample("support ticket", 1, ["tag"])]
+      },
+      {
+        title: "Deterministic Gate First", mission: "Summarize valid invoices, but reject malformed payloads without calling the summarizer. Format validity is an exact schema rule.",
+        hint: "Wire Input to Schema Check. Pass valid invoices to Summarize; send rejects straight to Output.",
+        lesson: "Code handled the exact schema rule cheaply and kept rejected invoices away from the model.",
+        sla: [390, 1.15, 98, 4], input: 2,
+        nodes: [node("guess", "agent", "Format Guesser", 0, 1, "validate", .981), node("code", "code", "Schema Check", 0, 0, "validate"), node("answer", "agent", "Summarize", 3)],
+        edges: [edge("in", "guess"), edge("guess", "answer"), edge("answer", "out")],
+        cases: [sample("valid invoice", .65, ["validate", "answer"]), sample("malformed invoice", .35, ["validate"], { invalid: true, avoid: ["answer"] })]
+      },
+      {
+        title: "Intent Router", mission: "Process both billing and technical tickets. Each request must go to its own desk without involving the other.",
+        hint: "The test workload uses Default for billing and Alternate for technical.",
+        lesson: "An intent router calls one specialist per request. Chaining specialists would bill both desks and expose context to the wrong one.",
+        sla: [410, 1.85, 98, 4], input: 2,
+        nodes: [node("route", "router", "Intent Filter", 0), node("billing", "agent", "Billing Desk", 2, 0), node("tech", "agent", "Technical Desk", 4, 2)],
+        edges: [edge("in", "billing"), edge("billing", "tech"), edge("tech", "out")],
+        cases: [sample("billing ticket", .6, ["billing"], { avoid: ["tech"] }), sample("technical ticket", .4, ["tech"], { route: "alternate", avoid: ["billing"] })]
+      },
+      {
+        title: "Parallel Fan-Out / Fan-In", mission: "Gather independent price and inventory checks before publishing. A sequential run misses the interactive latency budget.",
+        hint: "Connect both workers on the Parallel port. End both branches at Output to join them.",
+        lesson: "Both checks ran at the same time. The join waited for the slower worker, not the sum of both runtimes.",
+        sla: [390, 3.35, 98, 5], input: 2,
+        nodes: [node("fan", "fan", "Dispatch", 0), node("price", "agent", "Price Check", 2, 0), node("stock", "agent", "Stock Check", 4, 2)],
+        edges: [edge("in", "price"), edge("price", "stock"), edge("stock", "out")],
+        cases: [sample("catalog lookup", 1, ["price", "stock"])]
+      },
+      {
+        title: "Handoff Contract", mission: "An intake agent extracts the request, a planner adds steps, and a writer packages the result. Keep the full request at intake, but stop relaying transcripts between agents.",
+        hint: "Edit each inter-agent handoff. Structured Summary carries the required fields without the whole conversation.",
+        lesson: "The schema carried intent and evidence forward without replaying every conversation. The same flow now fits the context budget.",
+        sla: [960, 4.35, 97.8, 5], input: 4,
+        nodes: [node("triage", "agent", "Intake Agent", 0), node("plan", "agent", "Planner", 2), node("write", "agent", "Writer", 4)],
+        edges: [edge("in", "triage"), edge("triage", "plan"), edge("plan", "write"), edge("write", "out")],
+        cases: [sample("long issue report", 1, ["triage", "plan", "write"], { handoffs: [
+          edge("in", "triage"), edge("triage", "plan", "next", "summary"), edge("plan", "write", "next", "summary")
+        ] })]
+      },
+      {
+        title: "Evaluator-Optimizer Loop", mission: "Draft a reconciled ledger entry and check it before release. An unlimited redraft can block the queue; zero retries misses the reliability target.",
+        hint: "Select Ledger Audit and give it one local retry. Do not wire a feedback cycle.",
+        lesson: "One local retry confined rework to the unstable drafter. The gate checks again, then stops instead of replaying the workflow.",
+        sla: [960, 3.1, 97, 6], input: 2,
+        nodes: [node("draft", "agent", "Ledger Draft", 1, 1, "draft", .88), node("audit", "verify", "Ledger Audit", 3)],
+        edges: [edge("in", "draft"), edge("draft", "audit"), edge("audit", "out")], retries: { audit: "unbounded" },
+        cases: [sample("ledger entry", 1, ["draft", "audit"])]
+      },
+      {
+        title: "Breaking the Circular Handoff", mission: "Resolve normal account cases automatically, but send exception cases to an on-call reviewer. Two agents currently bounce cases back and forth.",
+        hint: "Remove the circular handoff. Route Default to Account Help and Exception to On-Call.",
+        lesson: "A terminal human escalation isolated the rare exception path. Normal cases no longer get stuck in a circular handoff.",
+        sla: [850, 2.25, 98, 5], input: 2,
+        nodes: [node("route", "router", "Case Router", 0), node("account", "agent", "Account Help", 2, 0), node("policy", "agent", "Policy Agent", 4, 0), node("human", "human", "On-Call", 2, 2)],
+        edges: [edge("in", "route"), edge("route", "account", "default"), edge("account", "policy"), edge("policy", "account")],
+        cases: [sample("standard account case", .9, ["account"], { avoid: ["human"] }), sample("policy exception", .1, ["human"], { route: "exception", avoid: ["account", "policy"] })]
+      },
+      {
+        title: "Production Incident Triage", mission: "Reject malformed alerts in code. For normal alerts, gather independent log and deploy signals, then verify the packet. Escalate critical alerts without running the investigation.",
+        hint: "Use the existing gate, router, and verifier. Give normal alerts a parallel dispatch, and send only compact evidence downstream.",
+        lesson: "Validation, routing, parallel evidence, verification, and escalation each did one job. Compact contracts and bounded local retries kept their costs separate.",
+        sla: [1030, 3.75, 98.6, 4], input: 3,
+        nodes: [node("code", "code", "Alert Schema", 0), node("route", "router", "Severity Router", 1), node("fan", "fan", "Dispatch", 2), node("logs", "agent", "Log Analysis", 3, 0, "logs", .93), node("deploy", "agent", "Deploy Check", 3, 1, "deploy", .96), node("verify", "verify", "Verify Packet", 4), node("human", "human", "On-Call", 3, 2)],
+        edges: [edge("in", "code"), edge("code", "route", "pass"), edge("code", "out", "reject"), edge("route", "logs", "default"), edge("logs", "deploy"), edge("deploy", "verify"), edge("verify", "out")],
+        retries: { verify: "0" },
+        cases: [sample("malformed alert", .2, ["code"], { invalid: true, avoid: ["logs", "deploy", "human"] }), sample("normal incident", .7, ["code", "logs", "deploy", "verify"], { avoid: ["human"] }), sample("critical incident", .1, ["code", "human"], { route: "exception", avoid: ["logs", "deploy"] })]
+      }
+    ];
+
+    const METRICS = [
+      ["Latency", "ms", 0], ["Cost", "$/1k runs", 2], ["Reliability", "%", 2], ["Context peak", "k tokens", 1]
+    ];
+    const blank = () => [0, 0, 0, 0];
+    const meets = (value, target, i) => i === 2 ? value >= target : value <= target;
+    const wireId = ({ from, port, to }) => JSON.stringify([from, port, to]);
+    const blueprint = level => ({ edges: level.edges, retries: level.retries || {} });
+    const allNodes = level => [entry, ...level.nodes, finish];
+
+    function makeTrace(level, graph) {
+      const start = allNodes(level);
+      const nodes = new Map(start.map(n => [n.id, n]));
+      const outbound = new Map(start.map(n => [n.id, graph.edges.filter(e => e.from === n.id)]));
+      const steps = [];
+      const failures = new Set();
+      const notes = new Set();
+      const visited = new Set();
+      const stack = [];
+      let loop = "";
+      function scan(id) {
+        if (stack.includes(id)) {
+          loop = [...stack.slice(stack.indexOf(id)), id].map(key => nodes.get(key).name).join(" → ");
+          return;
+        }
+        if (visited.has(id) || loop) return;
+        visited.add(id);
+        stack.push(id);
+        outbound.get(id).forEach(e => scan(e.to));
+        stack.pop();
+      }
+      scan("in");
+      if (loop) failures.add("Circular handoff: " + loop + ". Disconnect the feedback wire; use a bounded verifier or terminal escalation.");
+      for (const id of visited) {
+        if (graph.retries[id] === "unbounded") failures.add(nodes.get(id).name + ": unbounded retries can cascade and block the queue. Set a finite local budget.");
+      }
+      if (failures.size) {
+        const path = new Set(visited);
+        return {
+          metrics: null, failures: [...failures], notes: [],
+          steps: [{ text: "Preflight stopped before dispatch.", ids: [...path], wires: graph.edges.filter(e => path.has(e.from) && path.has(e.to)).map(wireId), metrics: null }],
+          passed: false
+        };
+      }
+
+      const metrics = blank();
+      let sampled = 0;
+      for (const workload of level.cases) {
+        const order = [];
+        const incoming = new Map(start.map(n => [n.id, []]));
+        const reached = new Set();
+        const stats = new Map();
+        const events = [];
+        let hasHandoff = false;
+        function collect(id) {
+          if (reached.has(id)) return;
+          reached.add(id);
+          const { type } = nodes.get(id);
+          const candidates = outbound.get(id);
+          const requested = workload.route || "default";
+          let next = candidates;
+          if (type === "router") {
+            const port = candidates.some(e => e.port === requested) ? requested : "default";
+            next = candidates.filter(e => e.port === port);
+          } else if (type === "code") {
+            next = candidates.filter(e => e.port === (workload.invalid ? "reject" : "pass"));
+          }
+          if (!next.length && id !== "out") failures.add(workload.name + ": " + nodes.get(id).name + " has no route to Output for this request.");
+          for (const e of next) {
+            incoming.get(e.to).push(e);
+            collect(e.to);
+          }
+          order.unshift(id);
+        }
+        collect("in");
+        const work = start.filter(n => reached.has(n.id)).map(n => n.work);
+        for (const required of workload.need) {
+          if (!work.includes(required)) failures.add(workload.name + ": missing " + start.filter(n => n.work === required).map(n => n.name).join(" or ") + ".");
+        }
+        for (const forbidden of workload.avoid || []) {
+          if (work.includes(forbidden)) failures.add(workload.name + ": should bypass " + start.find(n => n.work === forbidden).name + ".");
+        }
+        for (const { from, to, payload } of workload.handoffs || []) {
+          const handoff = incoming.get(to).find(e => e.from === from);
+          const route = nodes.get(from).name + " → " + nodes.get(to).name;
+          if (!handoff) failures.add(workload.name + ": missing handoff " + route + ".");
+          else if (handoff.payload !== payload) failures.add(workload.name + ": " + route + " requires " + payloadName(payload) + ".");
+        }
+
+        let cost = 0;
+        let context = 0;
+        let latency = 0;
+        const probabilities = new Map();
+        for (const id of order) {
+          const n = nodes.get(id);
+          const type = TYPES[n.type];
+          const wires = incoming.get(id);
+          const model = n.type === "agent" || n.type === "verify";
+          const size = id === "in" ? level.input : wires.reduce((sum, e) => sum + (e.payload === "summary" ? 1.2 : stats.get(e.from).size + TYPES[nodes.get(e.from).type].tokens), 0);
+          const hops = wires.filter(e => n.type === "agent" && nodes.get(e.from).type === "agent");
+          const drift = hops.filter(e => e.payload === "full").length;
+          const begin = Math.max(0, ...wires.map(e => stats.get(e.from).finish));
+          const ms = type.ms + (model ? Math.round(11 * size) : 0) + hops.length * 32;
+          const charge = type.cost + (model ? .14 * size : 0);
+          probabilities.set(id, (n.reliability ?? type.reliability) * Math.pow(.975, drift));
+          const end = begin + ms;
+          stats.set(id, { size, finish: end, ms, charge });
+          const retryBudget = Number(graph.retries[id] || 0);
+          let retryNote = "";
+          let retryCost = 0;
+          const updates = [[id, probabilities.get(id)]];
+          if (n.type === "verify" && retryBudget > 0) {
+            const workers = wires.map(e => e.from).filter(key => nodes.get(key).type === "agent");
+            if (!workers.length) failures.add(n.name + ": local retry needs a specialist directly upstream.");
+            if (workers.length) {
+              for (const key of workers) {
+                const miss = 1 - probabilities.get(key);
+                const { charge: workerCost } = stats.get(key);
+                for (let retry = 1; retry <= retryBudget; retry++) retryCost += (workerCost + charge) * miss ** retry;
+                probabilities.set(key, 1 - miss ** (retryBudget + 1));
+                updates.push([key, probabilities.get(key)]);
+              }
+              const workerMs = Math.max(...workers.map(key => stats.get(key).ms));
+              stats.get(id).finish += retryBudget * (workerMs + ms);
+              retryNote = " · up to " + retryBudget + " local recheck" + (retryBudget > 1 ? "s" : "");
+            }
+          }
+          cost += charge + retryCost;
+          if (model) context = Math.max(context, size);
+          latency = Math.max(latency, stats.get(id).finish);
+          if (drift) hasHandoff = true;
+          events.push({ at: begin, end: stats.get(id).finish, id, wires: wires.map(wireId), text: n.name + " " + ms + " ms" + retryNote,
+            charge: charge + retryCost, size: model ? size : 0, updates });
+        }
+        if (hasHandoff) notes.add("Telephone-game risk: full transcripts between specialists inflate prompts and reduce reliability. Try a Structured Summary.");
+        const reliability = reached.has("out") ? [...probabilities.values()].reduce((p, v) => p * v, 1) * 100 : 0;
+        let partialEnd = 0;
+        let partialCost = 0;
+        let partialContext = 0;
+        const partialProbabilities = new Map();
+        const orderedEvents = events.sort((a, b) => a.at - b.at);
+        for (const time of new Set(orderedEvents.map(e => e.at))) {
+          const group = orderedEvents.filter(e => e.at === time);
+          partialEnd = Math.max(partialEnd, ...group.map(e => e.end));
+          partialCost += group.reduce((sum, e) => sum + e.charge, 0);
+          partialContext = Math.max(partialContext, ...group.map(e => e.size));
+          group.forEach(e => e.updates.forEach(([key, value]) => partialProbabilities.set(key, value)));
+          const partialReliability = [...partialProbabilities.values()].reduce((p, v) => p * v, 1) * 100;
+          steps.push({
+            text: workload.name + " / " + time + " ms · " + group.map(e => e.text).join(" + "),
+            ids: group.map(e => e.id), wires: group.flatMap(e => e.wires),
+            metrics: [Math.max(metrics[0], partialEnd), metrics[1] + partialCost * workload.weight, (metrics[2] + partialReliability * workload.weight) / (sampled + workload.weight), Math.max(metrics[3], partialContext)]
+          });
+        }
+        metrics[0] = Math.max(metrics[0], latency);
+        metrics[1] += cost * workload.weight;
+        metrics[2] += reliability * workload.weight;
+        metrics[3] = Math.max(metrics[3], context);
+        sampled += workload.weight;
+        if (latency > level.sla[0]) {
+          const slowest = events.reduce((a, b) => a.end - a.at >= b.end - b.at ? a : b);
+          notes.add(workload.name + ": " + nodes.get(slowest.id).name + " occupied " + (slowest.end - slowest.at) + " ms of the " + latency + " ms trace. Look for avoidable serial work or retries.");
+        }
+      }
+      METRICS.forEach(([label], i) => {
+        if (!meets(metrics[i], level.sla[i], i)) failures.add(label + " SLA missed.");
+      });
+      return { metrics, steps, failures: [...failures], notes: [...notes], passed: failures.size === 0 };
+    }
+
+    const endpoint = n => n.type === "entry" || n.type === "finish";
+    const width = n => endpoint(n) ? 72 : 116;
+
+    function wirePath(from, to, port, nodes) {
+      const x1 = from.x + width(from);
+      const x2 = to.x - 4;
+      const y1 = from.y + 24;
+      const y2 = to.y + 24;
+      const blocked = from.y === to.y && nodes.some(n => n.y === from.y && n.x > from.x && n.x < to.x);
+      if (x2 > x1 && port !== "reject" && !blocked) {
+        const mid = (x1 + x2) / 2;
+        return `M ${x1},${y1} C ${mid},${y1} ${mid},${y2} ${x2},${y2}`;
+      }
+      const below = port === "reject" || (blocked ? from.y === 176 : from.y >= 100);
+      const lane = below ? 240 : blocked ? from.y - 12 : 12;
+      const step = below ? 1 : -1;
+      const start = from.x + width(from) / 2;
+      const end = to.x + width(to) / 2;
+      return `M ${start},${from.y + (below ? 48 : 0)} V ${lane - 8 * step} Q ${start},${lane} ${start + Math.sign(end - start) * 8},${lane} H ${end - Math.sign(end - start) * 8} Q ${end},${lane} ${end},${lane - 8 * step} V ${to.y + (below ? 52 : -4)}`;
+    }
+
+    function Canvas({ nodes, edges, selected, onSelect, active, onReset, locked }) {
+      const connected = new Set(["in"]);
+      for (const id of connected) edges.filter(e => e.from === id).forEach(e => connected.add(e.to));
+      return (
+        <section className="panel" aria-labelledby="blueprint-title">
+          <div className="panel-head row"><h3 id="blueprint-title">01 / Blueprint</h3><button onClick={onReset} disabled={locked}>Reset blueprint</button></div>
+          <div className="canvas-scroll" tabIndex="0" aria-label="Scrollable node graph">
+            <div className="canvas">
+              <svg className="wires" viewBox="0 0 850 252" aria-hidden="true">
+                <defs>
+                  {[["full", "#b28951"], ["summary", "#4eaec7"], ["active", "#7fff9f"]].map(([id, color]) => (
+                    <marker key={id} id={"arrow-" + id} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+                      <path d="M 0 0 L 8 4 L 0 8 z" fill={color}/>
+                    </marker>
+                  ))}
+                </defs>
+                {edges.map(e => (
+                  <path key={wireId(e)} className={["wire", e.payload, e.from === selected ? "selected" : "", connected.has(e.from) ? "" : "idle", active?.wires.includes(wireId(e)) ? "active" : ""].join(" ")}
+                    d={wirePath(nodes.find(n => n.id === e.from), nodes.find(n => n.id === e.to), e.port, nodes)}/>
+                ))}
+              </svg>
+              {nodes.map(n => (
+                <button key={n.id} aria-label={n.name} aria-pressed={n.id === selected} onClick={() => onSelect(n.id)}
+                  className={["node", endpoint(n) ? "endpoint" : "", connected.has(n.id) ? "" : "idle", active?.ids.includes(n.id) ? "active" : ""].join(" ")}
+                  title={TYPES[n.type].name} style={{ left: n.x, top: n.y }}>
+                  {n.name}<small>{TYPES[n.type].label}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="legend row subtle"><span>Select a node to wire its outgoing ports.</span>
+            <span className="full-key">- - Full History</span><span className="summary-key">━━ Structured Summary</span>
+          </div>
+        </section>
+      );
+    }
+
+    const portLabel = port => port[0].toUpperCase() + port.slice(1);
+    const payloadName = payload => payload === "full" ? "Full History" : "Structured Summary";
+
+    function Inspector({ selected, nodes, graph, update, locked }) {
+      const { id, name, type } = selected;
+      const spec = TYPES[type];
+      function setTarget(port, to) {
+        const retained = graph.edges.filter(e => e.from !== id || e.port !== port || type === "fan");
+        update({ ...graph, edges: [...retained, edge(id, to, port)] });
+      }
+      function editHandoff(wire, remove) {
+        const key = wireId(wire);
+        const edges = graph.edges.flatMap(e => wireId(e) !== key ? [e] : remove ? [] : [{ ...e, payload: e.payload === "full" ? "summary" : "full" }]);
+        update({ ...graph, edges });
+      }
+      return (
+        <section className="panel inspector" aria-labelledby="inspector-title">
+          <div className="panel-head row"><h3 id="inspector-title">02 / Handoff inspector</h3><span className="subtle">{name} · {spec.name}</span></div>
+          <div className="inspector-body">
+            {!spec.ports.length && <p className="subtle">Output is the terminal join. It waits for all active incoming branches.</p>}
+            {spec.ports.map(port => {
+              const outgoing = graph.edges.filter(e => e.from === id && e.port === port);
+              const options = nodes.filter(n => n.id !== "in" && n.id !== id && !outgoing.some(e => e.to === n.id));
+              return (
+                <div className="port" key={port}>
+                  <label className="subtle" htmlFor={"target-" + port}>{portLabel(port)}</label>
+                  <div className="targets">
+                    {outgoing.map(wire => {
+                      const target = nodes.find(n => n.id === wire.to).name;
+                      return <div className="handoff" key={wireId(wire)}>
+                        <span className="subtle">{target}</span>
+                        <button disabled={locked} className={wire.payload === "full" ? "full-key" : "summary-key"} aria-label={payloadName(wire.payload) + " → " + target} onClick={() => editHandoff(wire, false)}>{payloadName(wire.payload)}</button>
+                        <button disabled={locked} aria-label={"Disconnect " + target} onClick={() => editHandoff(wire, true)}>×</button>
+                      </div>;
+                    })}
+                    {options.length > 0 && (
+                      <select id={"target-" + port} aria-label={portLabel(port) + " destination"} disabled={locked} value="" onChange={e => setTarget(port, e.target.value)}>
+                        <option value="" disabled>{outgoing.length && type !== "fan" ? "Replace target…" : "Connect to…"}</option>
+                        {options.map(n => <option key={n.id} value={n.id}>{n.name}</option>)}
+                      </select>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+            {type === "verify" && (
+              <div className="port"><label className="subtle" htmlFor="retry">Retry budget</label><div className="targets">
+                <select id="retry" disabled={locked} value={graph.retries[id] || "0"} onChange={e => update({ ...graph, retries: { ...graph.retries, [id]: e.target.value } })}>
+                  <option value="0">No retry</option><option value="1">1 local retry</option>
+                  <option value="2">2 local retries</option><option value="unbounded">Unbounded</option>
+                </select>
+              </div></div>
+            )}
+          </div>
+        </section>
+      );
+    }
+
+    function Meters({ values, targets, complete }) {
+      return (
+        <section className="panel" aria-labelledby="sla-title">
+          <div className="panel-head row"><h3 id="sla-title">03 / SLA telemetry</h3><span className="subtle">{complete ? "FINAL" : values ? "LIVE" : "STANDBY"}</span></div>
+          <div className="sla">
+            {METRICS.map(([label, unit, decimals], i) => {
+              const value = values?.[i];
+              const status = value == null ? "" : !complete ? "running" : meets(value, targets[i], i) ? "pass" : "fail";
+              return (
+                <div className={"metric " + status} key={label}>
+                  <div className="row"><span>{label}</span><strong>{value == null ? "—" : value.toFixed(decimals)}{value == null ? "" : " " + unit}</strong></div>
+                  <div className="row subtle"><span>Target {i === 2 ? "≥" : "≤"} {targets[i]} {unit}</span><span>{status === "pass" ? "PASS" : status === "fail" ? "MISS" : ""}</span></div>
+                  <div className="rail" aria-hidden="true"><i style={{ width: value == null ? 0 : Math.min(100, 85 * value / targets[i]) + "%" }}/></div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      );
+    }
+
+    function TracePanel({ trace, complete, active, progress, level, next }) {
+      const status = !trace ? "AWAITING TRACE" : !complete ? "DISPATCHING" : trace.passed ? "BLUEPRINT VERIFIED" : "TRACE FAILED";
+      return (
+        <section className="panel" aria-labelledby="trace-title">
+          <div className="panel-head row"><h3 id="trace-title">04 / Trace diagnostics</h3><span className="subtle">{trace ? progress + " / " + trace.steps.length : "IDLE"}</span></div>
+          <div className="trace">
+            <p role="status" className={complete ? trace.passed ? "pass" : "fail" : "running"}><strong>{status}</strong></p>
+            {!trace && <p className="subtle">Run the starter blueprint, then rewire it to meet the workload contract.</p>}
+            {!!trace && !complete && <p className="subtle">{active?.text}</p>}
+            {complete && trace.passed && <p className="lesson"><strong>Takeaway:</strong> {level.lesson}</p>}
+            {complete && !trace.passed && (
+              <ul>{[...trace.notes, ...trace.failures].map(message => <li key={message}>{message}</li>)}</ul>
+            )}
+            {complete && <details className="trace-scroll"><summary>Workload trace log</summary><ul>{trace.steps.map((s, i) => <li key={i}>{s.text}</li>)}</ul></details>}
+            {complete && trace.passed && next && <button className="primary" style={{ marginTop: 8 }} onClick={next}>Next level →</button>}
+          </div>
+        </section>
+      );
+    }
+
+    function Manual({ dialog }) {
+      return (
+        <dialog ref={dialog} aria-labelledby="manual-title">
+          <div className="row"><h2 id="manual-title">Field Manual</h2><form method="dialog"><button>Close</button></form></div>
+          <p>Click any node, then connect or replace its outgoing handoff in the inspector. Disconnected nodes do no work. Run the trace after each change; meet all four SLAs and the workload contract.</p>
+          <dl>
+            {Object.entries(TYPES).filter(([, spec]) => spec.role).map(([type, spec]) => <React.Fragment key={type}><dt>{spec.name}</dt><dd>{spec.role}</dd></React.Fragment>)}
+            <dt>Full History</dt><dd>Passes the entire upstream prompt and output. Model chains grow expensive and can drift when each specialist must reinterpret the transcript.</dd>
+            <dt>Structured Summary</dt><dd>Passes a compact, typed contract with required intent and evidence fields, modeled as 1.2k tokens. Preserve full input when the brief requires it.</dd>
+            <dt>Retries aren’t wires</dt><dd>A graph cycle is rejected before dispatch. Use a verifier’s local retry budget rather than routing back to the start or another agent.</dd>
+          </dl>
+          <p><strong>How the meter works:</strong> latency and model context are the worst case in the fixed workload; cost and reliability are weighted by request mix. Bounded retries add worst-case latency and expected cost. These are teaching estimates, not production forecasts.</p>
+        </dialog>
+      );
+    }
+
+    function App() {
+      const [boot, setBoot] = useState(true);
+      const [levelIndex, setLevelIndex] = useState(0);
+      const [graphs, setGraphs] = useState(() => LEVELS.map(blueprint));
+      const [solved, setSolved] = useState([]);
+      const [selected, select] = useState("in");
+      const [trace, setTrace] = useState(null);
+      const [progress, setProgress] = useState(0);
+      const dialog = useRef(null);
+      const level = LEVELS[levelIndex];
+      const nodes = allNodes(level);
+      const graph = graphs[levelIndex];
+      const done = !!trace && progress >= trace.steps.length;
+      const running = !!trace && !done;
+      const active = trace?.steps[progress - 1];
+      useEffect(() => {
+        if (!running) return;
+        const timer = setTimeout(() => {
+          const next = progress + 1;
+          if (trace.passed && next === trace.steps.length) setSolved(previous => previous.includes(levelIndex) ? previous : [...previous, levelIndex]);
+          setProgress(next);
+        }, 245);
+        return () => clearTimeout(timer);
+      }, [running, progress, trace, levelIndex]);
+      function clearTrace() {
+        setTrace(null);
+        setProgress(0);
+      }
+      function switchLevel(i) {
+        clearTrace();
+        setLevelIndex(i);
+        select("in");
+      }
+      function updateGraph(next) {
+        clearTrace();
+        setGraphs(previous => previous.map((g, i) => i === levelIndex ? next : g));
+      }
+      function run() {
+        setTrace(makeTrace(level, graph));
+        setProgress(0);
+      }
+
+      if (boot) return (
+        <main className="boot">
+          <div className="boot-card"><p className="kicker">Agentic Games / Topology training range</p>
+            <h1>ORCHESTRATOR<span aria-hidden="true">_</span></h1>
+            <p>Eight workloads. Six node types. Your job: build the simplest workflow that meets every SLA.</p>
+            <div className="row"><button className="primary" onClick={() => setBoot(false)}>Skip boot / Open blueprint →</button><a href="../../">← All games</a></div>
+          </div>
+        </main>
+      );
+
+      return (
+        <main className="app">
+          <header className="top">
+            <div className="brand"><span className="beacon" aria-hidden="true"></span><div><h1>ORCHESTRATOR</h1><p className="subtle">MULTI-AGENT &amp; WORKFLOW TOPOLOGY</p></div></div>
+            <div className="row"><span className="subtle">{solved.length} / {LEVELS.length} VERIFIED</span><button onClick={() => dialog.current.showModal()}>Field Manual</button><a href="../../">← All games</a></div>
+          </header>
+          <nav className="level-nav" aria-label="Level selector">
+            {LEVELS.map((l, i) => <button key={l.title} className={solved.includes(i) ? "complete" : ""} aria-current={i === levelIndex ? "step" : undefined}
+              aria-label={"Level " + (i + 1) + ": " + l.title + (solved.includes(i) ? " (verified)" : "")}
+              onClick={() => switchLevel(i)}>{String(i + 1).padStart(2, "0")}{solved.includes(i) ? " ✓" : ""}</button>)}
+          </nav>
+          <section className="brief" aria-labelledby="level-title">
+            <div className="row"><p className="kicker">Level {String(levelIndex + 1).padStart(2, "0")} / Workload brief</p>
+              <button className="primary" onClick={run} disabled={running}>{running ? "RUNNING…" : "RUN TRACE ▶"}</button>
+            </div>
+            <h2 id="level-title">{level.title}</h2><p>{level.mission}</p>
+            <details className="subtle"><summary>Wiring hint</summary>{level.hint}</details>
+          </section>
+          <div className="layout">
+            <div>
+              <Canvas nodes={nodes} edges={graph.edges} selected={selected} onSelect={select} active={running ? active : null} locked={running}
+                onReset={() => { updateGraph(blueprint(level)); select("in"); }}/>
+              <div style={{ marginTop: 12 }}><Inspector selected={nodes.find(n => n.id === selected)} nodes={nodes} graph={graph} update={updateGraph} locked={running}/></div>
+            </div>
+            <div>
+              <Meters values={done ? trace.metrics : active?.metrics} targets={level.sla} complete={done}/>
+              <div style={{ marginTop: 12 }}><TracePanel trace={trace} complete={done} active={active} progress={progress} level={level}
+                next={levelIndex < LEVELS.length - 1 ? () => switchLevel(levelIndex + 1) : null}/></div>
+            </div>
+          </div>
+          <Manual dialog={dialog}/>
+        </main>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+  </script>
+</body>
+</html>
