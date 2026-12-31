@@ -226,11 +226,16 @@
       t.step('Reserve flight · reservation confirmed.', 'info', () => t.write('flight'));
       if (!paymentAlreadyCaptured) t.step('Capture payment · processor confirms charge.', 'info', () => t.write('payment'));
       t.fault('500 POST /hotel · no hotel was booked.');
+      const committed = t.activeWrites();
       if (t.has('saga')) {
-        t.step('SAGA ROLLBACK · refund captured payment.', 'good', () => t.undo('payment'));
-        t.step('SAGA ROLLBACK · cancel the flight reservation.', 'good', () => t.undo('flight'));
+        const compensation = { payment: 'refund captured payment', flight: 'cancel the flight reservation' };
+        for (const name of committed.reverse()) {
+          if (Object.hasOwn(compensation, name)) {
+            t.step('SAGA ROLLBACK · ' + compensation[name] + '.', 'good', () => t.undo(name));
+          }
+        }
       } else {
-        t.fail('PARTIAL COMMIT · ' + t.activeWrites() + ' remain live for a trip the agent could not book.');
+        t.fail('PARTIAL COMMIT · ' + committed.join(' and ') + ' remain live for a trip the agent could not book.');
       }
     }
 
@@ -304,7 +309,7 @@
         brief: 'Reserve a promotional travel package. Restore the tool, prevent a double-charge, and unwind the trip if it cannot complete.',
         fault: '429 storm → 503 after payment → hotel failure → looping fallback.',
         run: t => { rateLimit(t); checkout(t); trip(t, true); doomLoop(t, 'hotel'); },
-        outcome: 'Overload cleared, one charge refunded, flight canceled, and the looping fallback escalated.',
+        outcome: 'Overload cleared, flight canceled, one charge refunded, and the looping fallback escalated.',
         lesson: 'Use a distinct control for each failure boundary. Extra guards cost budget without helping if the workflow never needs them.',
       },
     ];
@@ -351,7 +356,7 @@
           effects.set(name, { key });
         },
         undo: name => effects.delete(name),
-        activeWrites: () => Array.from(effects.keys()).join(' and '),
+        activeWrites: () => Array.from(effects.keys()),
       };
 
       try {
